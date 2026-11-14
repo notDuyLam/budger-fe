@@ -1,0 +1,28 @@
+# BACKLOG: việc hoãn lại và tính năng chờ
+
+> Bug hiện có nằm ở `docs/bugs/BUG-LIST.md`. Việc trong phạm vi đại tu nằm ở `docs/history/roadmap.md`.
+> File này chỉ giữ những việc **đã biết nhưng chưa làm trong giai đoạn hiện tại**.
+
+## Hoãn theo tính năng đồng bộ ngân hàng (ngoài phạm vi đại tu)
+| # | Việc | Mức | Hướng đã duyệt |
+|---|---|---|---|
+| D1 | `/api/unparsed` và các server action templates dùng service role, không kiểm tra đăng nhập, nhận `userId` từ client | Cao | Q2 = A |
+| D2 | Thêm `user_id` và RLS cho `raw_notifications`, `parser_templates` | Cao | Q2 = A |
+| D3 | Mẫu bóc tách chỉ định ví; không đoán, không lấy ví đầu tiên | Cao | Q6 = A |
+| D4 | Chống trùng bằng mã giao dịch hoặc số dư trong thông báo, thay cho cách theo phút | Trung bình | Q6 = A |
+| D5 | Cảnh báo khi giao dịch đồng bộ làm ví thường âm (DB đã cho phép từ M2) | Trung bình | Q5 = A |
+| D6 | Thu thập mẫu thông báo thật; mô tả app chuyển tiếp trên điện thoại; xác nhận edge function và migration đã deploy chưa | | Cần anh cung cấp |
+
+## Nợ kỹ thuật
+| # | Việc | Mức |
+|---|---|---|
+| K1 | Tách các page quá lớn (transactions khoảng 2.170 dòng, dashboard khoảng 1.100 dòng). Chỉ tách phần nào bị đụng tới khi đại tu | Thấp |
+| K2 | Xóa hẳn cột `repaid_by_transaction_id` sau khi cấu trúc mới chạy ổn | Thấp |
+
+## Tính năng chờ (không khẩn cấp)
+| # | Tính năng | Ghi chú |
+|---|---|---|
+| F1 | **Ngân sách theo danh mục + cảnh báo vượt chi** | Mỗi ngày quét chi tiêu tháng hiện tại so với hạn mức. Nguồn: test vòng 1 và 2 |
+| F2 | Một câu chat tạo nhiều giao dịch | Ví dụ "ăn sáng 30k, cà phê 25k" |
+| F3 | Chọn ngày giao dịch khác ngày tạo (ghi tay và AI) | Ví dụ "hôm qua ăn tối 150k" |
+| F4 | Ví mặc định cho AI khi câu chat không nói ví | Liên quan BUG-001 |

@@ -1,0 +1,69 @@
+# Changelog: lịch sử phát triển
+
+> Ghi theo thứ tự thời gian, mới nhất ở trên cùng. Báo cáo mốc của đợt đại tu sẽ được thêm vào đây
+> (mẫu ở `.claude/rules/spec-workflow.md` mục 5).
+> Bản gốc của các tài liệu cũ nằm ở `docs/archive/`.
+
+---
+
+## 2026-11-14: Intake đợt đại tu
+- Người dùng trả lời Q1-Q8: chốt Stack (ARCHITECTURE mục 1); chọn phương án A cho Q2-Q8.
+- Đồng bộ ngân hàng được đưa ra ngoài phạm vi đại tu. Đã đánh giá mức độ hoàn thành của nó (ở mức prototype).
+- Viết thiết kế đích (ARCHITECTURE 2.2, 3.2), spec cho 4 tính năng và roadmap M1-M4. Tất cả đang chờ duyệt (Q10).
+- Tạo hệ thống ghi bug `docs/bugs/`, quy trình `.claude/rules/bug-hunt.md`, và luật commit trong `CLAUDE.md`.
+- Tạo nhánh `overhaul`.
+
+## 2026-11-14: Tái cấu trúc hệ thống tài liệu (chuẩn bị đại tu)
+- Gộp 6 tài liệu cũ thành hệ thống mới (xem `docs/README.md`). Bản gốc chuyển vào `docs/archive/`.
+- Tạo bộ quy tắc làm việc cho agent: `CLAUDE.md`, `.claude/rules/`, `.claude/agents/reviewer.md`.
+- Đọc lại code và ghi các rủi ro tìm thấy vào `BACKLOG.md` và `OPEN-QUESTIONS.md`.
+
+## Đang làm dở (chưa commit lúc 2026-11-14)
+- Đồng bộ thông báo ngân hàng: edge function `notify`, bảng `raw_notifications` và `parser_templates`,
+  màn `/unparsed` và `/templates`. Xem `product/features/bank-notification-sync.md`.
+
+## v1.1 / v1.0.1: sau vòng test 4
+- Cho phép sửa trực tiếp số dư ví.
+- Bỏ hẳn nút "Manage" ở Dashboard. Bấm vào thẻ ví là mở form sửa.
+- Thêm cột "số dư sau giao dịch" trong lịch sử (`migration_phase7_balance_history.sql`).
+- Ghi nhận nhưng chưa sửa: Dashboard và Analytics cập nhật trễ sau khi tạo giao dịch.
+
+## Vòng test 3: "final feedback phase before production"
+- Lỗi đổi tab trình duyệt bị reset về Dashboard: sửa trong `AuthProvider` (không chuyển trang khi refresh token).
+- Bấm thẻ ví ở Dashboard thì mở form sửa ví (bottom sheet/modal). **Thay thế** yêu cầu cũ "bấm ví thì sang Transactions đã lọc theo ví".
+- Bộ lọc đối tác nợ chỉ hiện khi đang lọc theo loại giao dịch nợ.
+- Chuyển form sang Zod + react-hook-form + `@hookform/resolvers/zod`, bỏ validate mặc định của HTML.
+- Có màn quản lý danh mục riêng, với AI gợi ý icon (prompt tối giản).
+- Lịch sử chat AI: chọn ngày/tuần/tháng/năm trên lịch. **Thay thế** yêu cầu "nhóm cố định Today / This Week / This Month" của vòng 2.
+
+## Vòng test 2: Giai đoạn 7, "phase 2 bugs and changes"
+- Sửa lỗi `PGRST201`: transactions có 2 khóa ngoại tới wallets, nên phải chỉ rõ `wallets!transactions_wallet_id_fkey`.
+- Thay `console.error` và `alert` bằng toast ở luồng AI và luồng Debt.
+- Sửa lỗi chữ trùng màu nền ở bộ lọc Analytics. Thay input chọn mặc định của HTML bằng Select tùy biến.
+- Ví: chặn âm cho ví thường; thêm cờ thẻ tín dụng (được âm), ví ẩn, che số dư (`is_balance_masked`), chọn màu và icon ví.
+- Phân trang và bộ lọc nâng cao cho Transactions và Debt Ledger.
+- AI nhận diện TRANSFER (`to_wallet`) và bóc tách `due_date`. Thêm ô ngày hẹn trả trong form tay.
+- Biểu đồ donut chuyển được giữa Thu và Chi.
+- Component nhập tiền tự thêm dấu chấm hàng nghìn (`money-input.tsx`).
+- Bỏ màn Account riêng, đưa thông tin tài khoản vào dropdown trên Header.
+- Lưu lịch sử chat AI (`chat_messages`), không tự tải khi mở tab.
+- Migration: `migration_phase6.sql`.
+
+## Vòng test 1
+- Báo lỗi: chữ trùng màu nền ở bộ lọc Analytics; đổi tab trình duyệt bị reset về Dashboard.
+- Yêu cầu đầu tiên về thẻ tín dụng, ví ẩn, chọn màu ví, phân trang, bộ lọc, quản lý danh mục, AI gợi ý icon, due date,
+  lưu lịch sử chat, Zod, bỏ màn Account. Phần lớn được làm ở vòng 2.
+
+## Giai đoạn 1-5: xây dựng ban đầu
+1. **Hạ tầng**: Next.js + TypeScript + Tailwind + shadcn/ui; tạo project Supabase, 4 bảng lõi, bật RLS; cấu hình biến môi trường.
+2. **Giao diện**: layout responsive (bottom nav cho mobile, sidebar cho PC), Light/Dark mode, giao diện 100% tiếng Anh,
+   font Plus Jakarta Sans và Lexend; dựng các màn với dữ liệu giả.
+3. **Auth và CRUD**: đăng nhập email/mật khẩu, proxy bảo vệ route, tự tạo ví mặc định khi đăng ký, CRUD ví, danh mục, giao dịch;
+   trigger cập nhật số dư.
+4. **AI**: `/api/chat` với Gemini 2.5 Flash, JSON schema, xoay vòng key, thẻ xác nhận, tự tạo đối tác nợ.
+5. **Nợ và báo cáo**: cộng/trừ ví khi vay hoặc cho vay, luồng trả nợ (`repaid_by_transaction_id`), hỏi xác nhận trước khi tạo đối tác mới,
+   biểu đồ SVG với dữ liệu thật.
+
+## Giai đoạn 6 (theo kế hoạch cũ): kiểm thử và CI/CD
+- Kế hoạch: kiểm thử RLS (user A không thấy dữ liệu user B), đẩy code lên GitHub, nối Vercel, cấu hình redirect của Supabase Auth.
+- Trạng thái: Vercel đã chạy. **Chưa có ghi nhận nào về việc kiểm thử RLS.**

@@ -1,0 +1,46 @@
+# Trợ lý AI ghi giao dịch
+
+Màn hình: `/transactions`, tab **AI Assistant**. Code: `src/app/(main)/transactions/page.tsx`, `src/app/api/chat/route.ts`
+
+## Hiện trạng (đọc từ code ngày 2026-11-14)
+
+### Luồng
+1. Người dùng gõ câu tự nhiên, ví dụ "Nay đi siêu thị tiêu bằng thẻ tín dụng hết 500k".
+2. Client gửi `/api/chat` gồm câu chat + tên các ví (không ẩn) + danh mục + tên đối tác nợ.
+3. Server gọi **Gemini 2.5 Flash** với prompt và JSON schema bắt buộc. Có nhiều API key thì key lỗi sẽ chuyển sang key kế tiếp.
+   Timeout 12 giây mỗi lần thử.
+4. Server kiểm tra lại và chuẩn hóa kết quả (tên ví, danh mục, đối tác phải khớp danh sách), rồi trả về client.
+5. Client hiện **thẻ xác nhận** gồm loại, số tiền, ví (và ví đích), danh mục, đối tác, ngày hẹn trả, ghi chú.
+   Có 2 nút **Lưu** và **Hủy**.
+6. Bấm Lưu thì client tự insert giao dịch (giống ghi tay). **AI không bao giờ tự ghi vào DB.**
+   Bấm Hủy thì người dùng chat tiếp để sửa.
+
+### Quy tắc bóc tách (trong prompt)
+- `amount`: số nguyên dương, đơn vị VND ("20k" thành 20.000, "2 triệu" thành 2.000.000).
+- `type`: INCOME, EXPENSE, TRANSFER, DEBT_LENT, DEBT_BORROWED, DEBT_REPAYMENT.
+  Ví dụ "cho anh Huy mượn 150k" là DEBT_LENT, "vay Nam 2 triệu" là DEBT_BORROWED, "chuyển 500k từ momo qua hsbc" là TRANSFER.
+- `wallet`: phải khớp một ví trong danh sách. **Câu chat không nói ví nào thì AI chọn ví "có khả năng nhất" hoặc ví đầu tiên.**
+- `category`: khớp danh sách. Để trống với giao dịch nợ và chuyển ví.
+- `partner`: chỉ với giao dịch nợ. Đối tác chưa tồn tại thì app hỏi "Do you want to create a new debt contact…?" trước khi lưu.
+- `note`: **chỉ điền khi câu có thêm ngữ cảnh** (ví dụ "ăn trưa với nhóm"). Không có thì để trống, tuyệt đối không tự bịa.
+- `due_date`: chỉ với cho vay/đi vay. AI quy đổi cách nói tương đối ("cuối tuần sau") ra ngày YYYY-MM-DD.
+- Giao dịch nợ mới mặc định `PENDING`.
+- Lỗi (số dư âm, trùng đối tác…) hiện bằng **toast**, không dùng `console.error` hay `alert`.
+
+### Lịch sử chat
+- Mọi tin nhắn lưu vào bảng `chat_messages`, kèm trạng thái thẻ xác nhận (đã lưu hay đã hủy).
+- **Không tự tải toàn bộ lịch sử** khi mở tab. Có khu vực "xem lại chat cũ" với bộ lọc theo **ngày / tuần / tháng / năm**
+  (chọn trên lịch) hoặc tất cả. Cách này thay thế yêu cầu cũ "nhóm cố định Today / This Week / This Month".
+
+### Gợi ý icon danh mục
+`/api/suggest-icon`: gửi tên danh mục, AI trả về tên một icon. Prompt được thu gọn tối đa để tiết kiệm token.
+
+## Spec
+_Chưa có. Viết trong giai đoạn Intake. Nên kèm một **bộ câu mẫu** (câu chat → kết quả mong đợi) làm test đo độ chính xác._
+
+## Vấn đề đã biết
+- Không nói ví thì AI **tự chọn ví** mà không có tín hiệu gì cho người dùng biết, nên dễ ghi nhầm ví nếu không để ý thẻ xác nhận.
+- `due_date` tính "hôm nay" theo giờ UTC. Chat trước 7h sáng giờ Việt Nam thì ngày quy đổi có thể lệch 1 ngày.
+- `/api/chat` không kiểm tra đăng nhập. Xem OPEN-QUESTIONS Q2.
+- Mỗi câu chat chỉ tạo **một** giao dịch. Câu "ăn sáng 30k, cà phê 25k" chưa được xử lý thành 2 giao dịch (cần xác nhận khi viết spec).
+- Chưa có bộ test đo độ chính xác của AI.

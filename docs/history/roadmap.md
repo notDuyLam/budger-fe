@@ -1,0 +1,28 @@
+# Roadmap: các mốc của đợt đại tu
+
+> **Trạng thái: CHỜ DUYỆT (Q10).** Mỗi mốc đều chạy được và có tiêu chí hoàn thành đo được.
+> Cuối mỗi mốc: chạy test, gọi reviewer, viết báo cáo, **commit** (`CLAUDE.md` mục Git & commit).
+> Mọi việc làm trên nhánh `overhaul` và Supabase local. **Không đụng production cho tới bước Triển khai.**
+> Phạm vi: Q2 (trừ phần đồng bộ ngân hàng), Q3, Q4, Q5, Q7. **Không gồm** đồng bộ ngân hàng.
+
+| Mốc | Mục tiêu | Tiêu chí hoàn thành (đo được) | Trạng thái |
+|---|---|---|---|
+| **M0** | Intake và duyệt | Q9, Q10, Q11 có đáp án (hoặc anh chấp nhận mặc định) | Đang chờ anh |
+| **M1** | **Nền móng test và migration** (Q7): Supabase CLI và DB local qua Docker; migration baseline; chuyển các file `.sql` chạy tay vào `supabase/legacy/`; dữ liệu seed; Vitest, pgTAP, Playwright; các lệnh `npm test`, `npm run test:db`, `npm run test:e2e` | `supabase db reset` dựng được DB từ đầu; schema local khớp production (`db diff` rỗng, nếu có Q9); 3 lệnh test chạy được; có pgTAP mô tả hành vi **hiện tại**, trong đó D4 (lỗi sửa lần trả nợ) được đánh dấu là lỗi đã biết | Chưa bắt đầu |
+| **M2** | **Logic tiền trong DB** (Q3, Q4, Q5): cột `direction`, `repays_transaction_id`, loại `ADJUSTMENT`; trigger chỉ dựa vào chính dòng giao dịch; chặn số dư âm; các hàm `save_transaction`, `delete_transaction`, `adjust_wallet_balance`; thu hồi quyền ghi `wallets.balance`; migration chuyển dữ liệu cũ | Toàn bộ pgTAP T1-T10 (`transactions.md`), D1-D7 (`debts.md`) và test điều chỉnh (`dashboard-wallets.md`) pass; chạy migration trên bộ seed "dữ liệu kiểu cũ" thì số dư mọi ví **không đổi** | Chưa bắt đầu |
+| **M3** | **Nối giao diện và AI vào logic mới**: form giao dịch, form ví và màn Nợ gọi hàm DB; hiện "còn nợ", "Partially paid", dòng Adjustment; AI trả `repayment_direction`; toast cho mọi lỗi từ DB | `npm run build` và `lint` pass; E2E pass các luồng: chi, chuyển ví, cho vay rồi trả 2 lần, điều chỉnh số dư (số dư khớp kỳ vọng ở mọi bước); D8 pass với Gemini mock | Chưa bắt đầu |
+| **M4** | **Siết đăng nhập** (Q2, phần không liên quan đồng bộ ngân hàng) | A1-A5 (`auth-account.md`) pass | Chưa bắt đầu |
+
+## Sau đại tu (`.claude/rules/bug-hunt.md`)
+| Bước | Nội dung | Kết thúc bằng |
+|---|---|---|
+| **B1** | Kiểm lại bug cũ (`docs/bugs/old-bugs-recheck.md`) | Mọi dòng đều có kết quả; commit |
+| **B2** | Tìm bug mới theo checklist | `BUG-LIST.md` cập nhật; báo cáo; commit |
+| **B3** | Sửa bug: mức Cao, rồi Trung bình, rồi Thấp | Mỗi bug có test và commit; reviewer chạy xong |
+
+## Triển khai (cổng nghiệm thu, **hỏi trước khi làm**)
+1. Dump và sao lưu toàn bộ dữ liệu production.
+2. Liệt kê các khoản trả nợ cũ không liên kết được với nợ nào, để anh quyết cách xử lý.
+3. Ghi lại số dư từng ví, chạy migration lên production, so lại số dư từng ví: phải **khớp tuyệt đối**.
+4. Merge `overhaul` vào `main` để Vercel deploy frontend mới, cùng lúc với migration (DB mới cần frontend mới).
+5. Anh dùng thử và nghiệm thu.

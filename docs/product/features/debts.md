@@ -1,0 +1,65 @@
+# Quản lý nợ
+
+Màn hình: `/debts` (Debt Ledger). Code: `src/app/(main)/debts/page.tsx`, trigger trong `supabase/*.sql`
+
+## Hiện trạng (đọc từ code ngày 2026-11-14)
+
+### Màn hình
+- Đầu trang có 2 số tổng: **Người ta nợ mình** và **Mình nợ người ta**.
+- Danh sách nhóm theo đối tác nợ (`debt_partners`).
+- Bấm vào một đối tác sẽ mở modal lịch sử nợ và trả của người đó. Mỗi khoản có tag **Unpaid / Paid / Overdue**
+  (quá `due_date` mà chưa trả).
+- Hiện cả ví dùng để trả, ví dụ `Tiền mặt → Momo`.
+- Có phân trang và bộ lọc giống tab Transactions. Thêm đối tác mới được, và tên bị trùng sẽ báo bằng toast.
+
+### Quy tắc nghiệp vụ
+| Hành động | Giao dịch tạo ra | Số dư ví |
+|---|---|---|
+| Cho vay | `DEBT_LENT`, `PENDING` | − |
+| Đi vay | `DEBT_BORROWED`, `PENDING` | + |
+| Trả nợ | `DEBT_REPAYMENT`, đồng thời khoản nợ gốc chuyển `COMPLETED` và `repaid_by_transaction_id` trỏ tới giao dịch trả | Nợ gốc là đi vay thì −, là cho vay thì + |
+| Xóa giao dịch trả nợ | Khoản nợ gốc tự quay về `PENDING` (trigger) | Hoàn lại |
+
+- **Khoản nợ gốc được chọn như thế nào:** khoản `PENDING` **mới nhất** của đối tác đó, không xét số tiền.
+- **Hướng tiền (+/−) của giao dịch trả nợ:** không được lưu. Trigger đoán lại mỗi lần chạy bằng cách tìm khoản PENDING
+  mới nhất của đối tác. Không tìm thấy thì mặc định là mình trả (−).
+- Thẻ tín dụng **không** đi qua màn Nợ. Chi bằng thẻ là EXPENSE trên ví thẻ, trả thẻ là TRANSFER.
+
+## Spec: trả nợ từng phần, hướng tiền cố định (CHỜ DUYỆT, Q10)
+Dựa trên Q4 = A, ARCHITECTURE 2.2. Phần trả vượt số nợ còn lại phụ thuộc Q11 (tạm dùng phương án B).
+
+**Input**
+- Tạo nợ (DEBT_LENT / DEBT_BORROWED): đối tác, số tiền gốc, ví, ngày hẹn trả.
+- Trả nợ (DEBT_REPAYMENT): đối tác, số tiền, ví, **khoản nợ được trả**.
+  - Từ form: chọn khoản nợ trong danh sách các khoản chưa trả xong của đối tác. Mặc định chọn khoản **cũ nhất**.
+  - Từ AI: AI trả thêm trường `repayment_direction` (`THEY_PAY_ME`: "A trả tôi 50k", `I_PAY_THEM`: "tôi trả A 50k").
+    App chọn khoản cũ nhất còn nợ theo đúng chiều đó và hiện khoản được chọn trên thẻ xác nhận.
+
+**Output**
+- Dòng trả nợ có `repays_transaction_id` = khoản gốc. `direction` lấy từ khoản gốc: cho vay thì +1 (tiền về ví), đi vay thì −1.
+- **Còn nợ** = gốc − tổng các lần trả. Khoản nợ chuyển `COMPLETED` khi còn nợ = 0, quay lại `PENDING` khi còn nợ > 0 (sau khi sửa hoặc xóa một lần trả).
+- Màn Nợ hiện "còn nợ X / gốc Y" cho từng khoản. Hai số tổng ở đầu trang tính theo **còn nợ**.
+- Tag: Unpaid (chưa trả đồng nào), **Partially paid** (mới), Paid, Overdue (quá hạn mà còn nợ).
+
+**Ràng buộc**
+- Số tiền một lần trả ≤ còn nợ (Q11, tạm dùng B: vượt thì báo lỗi và hiện số còn nợ).
+- Sửa số tiền gốc xuống thấp hơn tổng đã trả thì bị từ chối.
+- Xóa một khoản nợ đã có lần trả thì bị từ chối, báo "hãy xóa các lần trả trước".
+- Không đối tác nào có khoản chưa trả theo đúng chiều thì AI hoặc form báo lỗi, không tạo giao dịch trả "mồ côi".
+- Mọi thao tác trên đều atomic (`save_transaction` / `delete_transaction`).
+
+**Điều không được làm**
+- Đánh dấu cả khoản là đã trả khi mới trả một phần.
+- Đoán hướng tiền từ "khoản PENDING mới nhất" như hiện tại.
+- Tự động xử lý các khoản trả cũ không liên kết được với nợ nào: phải **liệt kê cho người dùng xem trước** khi migration.
+
+**Tiêu chí kiểm (pgTAP + E2E)**
+D1 cho vay 100k, nhận trả 30k: ví +30k, còn nợ 70k, trạng thái PENDING · D2 nhận thêm 70k: COMPLETED ·
+D3 xóa lần trả 70k: về PENDING, ví −70k · D4 sửa lần trả 30k thành 40k: ví thêm đúng +10k (**test hồi quy cho lỗi hiện tại**) ·
+D5 đi vay rồi trả: ví giảm · D6 trả vượt số còn nợ thì bị từ chối · D7 xóa khoản nợ đã có lần trả thì bị từ chối ·
+D8 AI "A trả tôi 50k" chọn đúng khoản và đúng chiều.
+
+## Vấn đề đã biết
+- Trả một phần cũng đánh dấu cả khoản nợ là đã trả. Không có khái niệm "còn nợ X". Xem Q4.
+- Sửa số tiền của giao dịch trả nợ có thể làm lệch số dư ví (hướng tiền bị đoán lại sai). Nghi ngờ cao, cần test xác nhận. Xem Q4.
+- Tạo giao dịch trả nợ rồi cập nhật nợ gốc là 2 lệnh từ client, không atomic. Xem Q4.
