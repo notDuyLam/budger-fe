@@ -11,7 +11,9 @@ import {
   Info,
   ChevronRight,
   Sparkles,
-  Tag
+  Tag,
+  Bell,
+  FileCode
 } from "lucide-react";
 
 export default function Sidebar() {
@@ -23,6 +25,8 @@ export default function Sidebar() {
     { name: "Debt Ledger", href: "/debts", icon: Receipt, desc: "Manage loans, debts & paybacks" },
     { name: "Category Management", href: "/categories", icon: Tag, desc: "Manage income & expense categories" },
     { name: "Analytics & Reports", href: "/analytics", icon: PieChart, desc: "Visual charts & statistics" },
+    { name: "Unparsed Alerts", href: "/unparsed", icon: Bell, desc: "Bank notifications review" },
+    { name: "Parser Templates", href: "/templates", icon: FileCode, desc: "Custom bank parsing rules" },
   ];
 
   return (

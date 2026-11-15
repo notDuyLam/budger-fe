@@ -40,7 +40,8 @@ import {
   Gift,
   HelpCircle,
   CreditCard,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Bell
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
@@ -87,6 +88,7 @@ interface Transaction {
   dateStr?: string;
   wallet_balance_after?: number | null;
   to_wallet_balance_after?: number | null;
+  source?: string;
 }
 
 interface Message {
@@ -1405,7 +1407,15 @@ function TransactionsContent() {
                                     <Icon className="h-4 w-4" />
                                   </div>
                                   <div>
-                                    <h5 className="text-xs font-semibold">{tx.description}</h5>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <h5 className="text-xs font-semibold">{tx.description}</h5>
+                                      {tx.source === "notification" && (
+                                        <span className="text-[8px] font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5">
+                                          <Bell className="h-2 w-2" />
+                                          Synced
+                                        </span>
+                                      )}
+                                    </div>
                                     <div className="flex items-center gap-1.5 mt-0.5 text-[9px] text-muted-foreground">
                                       <span>{new Date(tx.created_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</span>
                                       <span>•</span>
