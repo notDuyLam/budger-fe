@@ -7,16 +7,7 @@
 
 ## Đang chờ
 
-Phát sinh sau khi kiểm dữ liệu production (Q15) và đọc câu mẫu của người dùng (Q17), 2026-11-15.
-Số liệu: `reference/production-data-check.md`. Câu mẫu: `reference/ai-samples.md`.
-
-| # | Câu hỏi | Đề xuất | Mặc định tạm dùng | Ảnh hưởng | Trạng thái |
-|---|---|---|---|---|---|
-| Q18 | 16/23 khoản trả nợ cũ không gắn với nợ nào, 13 khoản nợ "Paid" không trỏ tới lần trả nào. 12 cặp khớp tuyệt đối (cùng đối tác, cùng số tiền, trả sau nợ, mỗi cặp đúng 1 ứng viên) | A: migration tự ghép 12 cặp này (liệt kê cho anh xem trước khi chạy). 1 khoản nợ + 4 khoản trả còn lại để anh quyết lúc triển khai | Viết migration theo A, chưa chạy lên production | Migration M2, Triển khai | chờ |
-| Q19 | Production có 5 tài khoản. Tài khoản nào là của anh, các tài khoản còn lại là test? Một tài khoản có ví "Credit Card" chưa bật cờ thẻ tín dụng (đang âm) và ví "MoMo Wallet" đang âm | A: chỉ cho anh biết; migration giữ nguyên dữ liệu của mọi tài khoản, không tự bật cờ thẻ tín dụng. Ví âm vẫn nhận được tiền vào (Q14) | A | Triển khai | chờ |
-| Q20 | 15/22 ví có số dư khác tổng giao dịch (số dư ban đầu nhập tay, sửa trực tiếp) | A: migration tạo 1 dòng ADJUSTMENT "Opening balance" cho phần chênh lệch, đặt ở thời điểm tạo ví. Số dư không đổi | A (chỉ trong code migration) | Migration M2 | chờ |
-| Q21 | "nợ Bảo 30k tiền bánh mì": Bảo trả hộ, không có tiền vào ví. Hiện ghi là đi vay → ví +30k (lệch) | A: AI tạo 2 dòng trên một thẻ xác nhận, lưu cùng lúc: chi 30k (Ăn uống) + đi vay Bảo 30k. Ví không đổi, nợ +30k, chi tiêu +30k | Giữ cách cũ | M3 (AI, hàm lưu nhiều dòng) | chờ |
-| Q22 | "ăn tối 200k, được bao 100k bởi Thư": ghi bao nhiêu? | A: 1 dòng chi 100k (tiền thật ra khỏi ví), ghi chú "Thư bao 100k" | Chưa chấm câu này trong bộ test AI | M3, bộ câu mẫu AI | chờ |
+_Không có câu nào đang chờ._
 
 ---
 
@@ -41,3 +32,8 @@ Số liệu: `reference/production-data-check.md`. Câu mẫu: `reference/ai-sam
 | Q15 | Truy vấn dữ liệu production | A, **CHỈ ĐỌC** | 2026-11-15 | Đã chạy 2 truy vấn SELECT, kết quả ở `reference/production-data-check.md` |
 | Q16 | Bộ câu mẫu AI chạy bằng key thật | A, nhưng phải tối ưu (tiết kiệm quota) | 2026-11-15 | Cách chạy tiết kiệm: `reference/ai-samples.md` |
 | Q17 | Câu chat thật của người dùng | 6 câu | 2026-11-15 | `reference/ai-samples.md`. Phát sinh Q21, Q22 |
+| Q18 | Ghép khoản trả nợ cũ với nợ gốc | Không cần: dữ liệu production hiện tại là dữ liệu test, nhiều dòng lỗi. Người dùng sẽ tạo tài khoản mới | 2026-11-15 | Migration chỉ cần **chạy được** trên dữ liệu cũ, không cần đúng nghĩa. Xem ARCHITECTURE 2.2 (cập nhật Q18-Q20) |
+| Q19 | 5 tài khoản trên production | Đều là tài khoản test, bỏ qua | 2026-11-15 | Người dùng sẽ reset dữ liệu production sau, **trước mắt để nguyên** |
+| Q20 | Dòng Opening balance cho ví cũ | Bỏ qua (tài khoản test) | 2026-11-15 | Không tạo |
+| Q21 | "nợ Bảo 30k tiền bánh mì" (người khác trả hộ) | A: AI tạo 2 dòng trên một thẻ, lưu cùng lúc: chi 30k + đi vay 30k | 2026-11-15 | Làm ở M3. Spec: `product/features/ai-assistant.md` |
+| Q22 | "ăn tối 200k, được bao 100k bởi Thư" | A: 1 dòng chi 100k, ghi chú "Thư bao 100k" | 2026-11-15 | Spec: `product/features/ai-assistant.md` |

@@ -38,6 +38,21 @@ Màn hình: `/transactions`, tab **AI Assistant**. Code: `src/app/(main)/transac
 ## Spec
 _Chưa có spec riêng (không nằm trong đại tu). Phần AI đổi trong đại tu (trường `repayment_direction`, thẻ xác nhận hiện khoản nợ và cách chia, test D8) đã được duyệt trong spec của `debts.md`. Spec riêng cho AI nên kèm một **bộ câu mẫu** (câu chat → kết quả mong đợi) làm test đo độ chính xác._
 
+### Bổ sung đã duyệt (Q21, Q22, 2026-11-15), làm ở M3
+**Input:** câu chat có người khác trả hộ ("nợ Bảo 30k tiền bánh mì"), hoặc được bao một phần ("ăn tối 200k, được bao 100k bởi Thư").
+
+**Output**
+- Trả hộ (Q21): một thẻ xác nhận gồm **2 dòng**: EXPENSE 30.000 (danh mục theo món, ví dụ Ăn uống) và DEBT_BORROWED 30.000 với Bảo,
+  **cùng một ví**. Bấm Lưu một lần, hai dòng ghi cùng lúc qua một lần gọi hàm DB (thành công cả hai hoặc không dòng nào).
+  Kết quả: số dư ví không đổi, nợ Bảo +30.000, chi tiêu Ăn uống +30.000. Sau này "trả Bảo 30k" thì ví −30.000.
+- Được bao (Q22): **một dòng** EXPENSE bằng số tiền thật ra khỏi ví (200k − 100k = 100.000), ghi chú "Thư bao 100k". Không tạo nợ.
+
+**Ràng buộc:** thẻ hiện rõ từng dòng và số tiền. Người dùng xóa được một dòng trên thẻ trước khi Lưu.
+
+**Điều không được làm:** ghi DEBT_BORROWED đơn lẻ (làm ví +30k dù không có tiền vào) cho ca trả hộ; ghi 200k cho ca được bao.
+
+**Tiêu chí kiểm:** câu U2 và U4 trong `docs/reference/ai-samples.md`; E2E (Gemini mock) lưu thẻ 2 dòng thì số dư ví không đổi và nợ +30k.
+
 ## Vấn đề đã biết
 - Không nói ví thì AI **tự chọn ví** mà không có tín hiệu gì cho người dùng biết, nên dễ ghi nhầm ví nếu không để ý thẻ xác nhận.
 - `due_date` tính "hôm nay" theo giờ UTC. Chat trước 7h sáng giờ Việt Nam thì ngày quy đổi có thể lệch 1 ngày.

@@ -80,6 +80,11 @@ Chuyển dữ liệu cũ (chạy trên production, **sẽ hỏi lại trước k
   từng ví trước và sau.
 - Sao lưu (dump) dữ liệu trước khi chạy.
 
+> **Cập nhật theo người dùng (Q18-Q20, 2026-11-15):** dữ liệu production hiện tại chỉ là dữ liệu test (5 tài khoản, nhiều dòng lỗi).
+> Người dùng sẽ reset production và tạo tài khoản mới, nhưng **trước mắt để nguyên**. Vì vậy migration chỉ cần **chạy được không lỗi**
+> trên dữ liệu cũ: khoản trả đã liên kết thì lấy `direction` từ nợ gốc, khoản trả mồ côi thì lấy theo đúng chiều mà trigger cũ
+> đang áp (mặc định −1). **Bỏ** bước liệt kê khoản trả mồ côi. Vẫn giữ: sao lưu trước khi chạy, tắt trigger, số dư không đổi.
+
 ## 3. Đăng nhập / phân quyền
 **Trạng thái:** ĐÃ CHỐT (2026-11-15). Hướng Q2 = A, thiết kế chi tiết 3.2 duyệt ở Q10.
 

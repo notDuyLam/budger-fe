@@ -10,6 +10,9 @@
 - Rồi mới chạy production: `npx supabase db query --linked -f <file> -o json`
 - Chạy lại ngay trước khi triển khai, vì dữ liệu có thể đã đổi.
 
+> **Kết luận của người dùng (Q18-Q20):** cả 5 tài khoản là tài khoản test, bỏ qua các ca dưới đây. Production sẽ được reset sau.
+> Migration chỉ cần chạy được không lỗi trên dữ liệu này (ví dụ dòng 0đ ở mục 8, khoản trả mồ côi ở mục 2).
+
 ## Kết quả ngày 2026-11-15
 | # | Kiểm tra | Kết quả | Ảnh hưởng tới đại tu |
 |---|---|---|---|

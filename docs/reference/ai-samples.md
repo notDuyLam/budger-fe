@@ -19,9 +19,9 @@ Không câu nào nói tên ví, nên AI luôn phải chọn ví → liên quan B
 | # | Câu | Kỳ vọng | Ghi chú |
 |---|---|---|---|
 | U1 | đi ăn tối 25k | EXPENSE 25.000, Ăn uống | |
-| U2 | nợ Bảo 30k tiền bánh mì | Chờ Q21 | Bảo trả hộ, **không có tiền vào ví**. Cách ghi hiện tại (đi vay → ví +30k) làm ví lệch |
+| U2 | nợ Bảo 30k tiền bánh mì | 2 dòng: EXPENSE 30.000 Ăn uống + DEBT_BORROWED 30.000 đối tác Bảo, cùng ví (Q21) | Bảo trả hộ, **không có tiền vào ví**. Cách ghi hiện tại (đi vay → ví +30k) làm ví lệch |
 | U3 | đi bhx mất 150k | EXPENSE 150.000, Mua sắm hoặc Ăn uống | "bhx" = Bách Hóa Xanh. Kiểm AI hiểu từ viết tắt |
-| U4 | ăn tối 200k, được bao 100k bởi Thư | Chờ Q22 | Một câu chứa 2 con số. Rủi ro AI ghi 200k |
+| U4 | ăn tối 200k, được bao 100k bởi Thư | EXPENSE 100.000 Ăn uống, ghi chú có "Thư bao 100k" (Q22) | Một câu chứa 2 con số. Rủi ro AI ghi 200k |
 | U5 | đi grab 95k | EXPENSE 95.000, Di chuyển | |
 | U6 | đổ xăng 30k | EXPENSE 30.000, Di chuyển | |
 
