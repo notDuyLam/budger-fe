@@ -40,7 +40,7 @@ Dựa trên Q3 = A, ARCHITECTURE 2.2.
 - Các trường khác (tên, màu…) vẫn cập nhật như cũ.
 
 **Ràng buộc**
-- Số dư mới của ví thường phải ≥ 0.
+- Số dư mới của ví thường phải ≥ 0, **trừ khi** số mới lớn hơn số hiện tại (Q14: ví đang âm vẫn được điều chỉnh tăng, ví dụ −700k lên −100k).
 - Không cho tắt cờ "thẻ tín dụng" khi ví đang âm. Báo lỗi: "Ví đang âm, hãy đưa số dư về ≥ 0 trước".
 - Số dư không đổi thì không tạo dòng điều chỉnh.
 - Analytics và tổng thu/chi không tính ADJUSTMENT. Net Worth vẫn bằng tổng số dư như cũ.

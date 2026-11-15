@@ -6,6 +6,47 @@
 
 ---
 
+## 2026-11-15: Báo cáo mốc M2 (logic tiền trong DB)
+
+**Đã làm**
+- Số dư ví giờ chỉ thay đổi qua giao dịch. Mỗi giao dịch tự quyết định nó cộng hay trừ bao nhiêu, không còn "đoán" dựa vào giao dịch khác.
+  Lỗi cũ "sửa số tiền trả nợ làm lệch ví" (D4) đã hết.
+- Trả nợ từng phần: một khoản nợ nhận nhiều lần trả, tự chuyển "Paid" khi trả đủ và quay lại "chưa trả" khi xóa/sửa bớt. Trả lớn hơn số còn
+  nợ thì tự chia vào các khoản cũ của cùng người (Q11), dư thì ghi "trả dư" (Q10).
+- DB chặn ví thường xuống âm (thẻ tín dụng thì được). Ví đang âm vẫn nhận được tiền vào (Q14).
+- Sửa số dư ví và tạo ví có số dư ban đầu đều ghi thành dòng "Adjustment" (Q3). Giao diện không còn ghi thẳng số dư được.
+- Lưu nhiều dòng trong một lần bấm (chuẩn bị cho "nợ Bảo 30k tiền bánh mì", Q21): thành công hết hoặc không có gì thay đổi.
+- Chặn ghi giao dịch vào ví, danh mục, đối tác của người khác; chặn số tiền 0, âm, số lẻ, NaN.
+- Chuyển dữ liệu cũ: **đã diễn tập trên bản sao dữ liệu production ở máy local** (chỉ đọc production): 22 ví giữ nguyên số dư từng đồng,
+  103 giao dịch đủ, lịch sử số dư không đổi dòng nào, 13 khoản nợ test "Paid" không có lần trả được mở lại (Q13). Chưa chạy gì lên production.
+- Giao diện **chưa** được nối vào các hàm mới (việc của M3). Trên máy local, sửa số dư ví và trả nợ từ giao diện cũ sẽ báo lỗi cho tới M3.
+
+**Kết quả test**
+- pgTAP: **163/163 pass** (6 nhóm: phân quyền, giao dịch T1-T10, nợ D1-D7 và D6b, điều chỉnh số dư, chuyển dữ liệu cũ, các lỗi reviewer tìm ra).
+- Vitest 9/9, Playwright 4/4 (mobile + PC), build pass, lint 58 lỗi (không tăng).
+- Không chạy được trong pgTAP: test hai thao tác **đồng thời thật** (cần hai phiên). Logic dựa vào khóa dòng của Postgres; sẽ thử ở B2.
+
+**Phát hiện trong lúc làm**
+- Test chuyển dữ liệu cũ bắt được 2 lỗi mà nếu không có thì **migration sẽ hỏng khi chạy lên production** (do 16 khoản trả mồ côi và
+  1 giao dịch 0đ trong dữ liệu test). Đã đổi cách kiểm sang trigger (DECISIONS).
+- Các dòng ghi trong cùng một lần lưu từng bị xếp thứ tự ngẫu nhiên trong lịch sử; đã sửa (`clock_timestamp`).
+
+**Reviewer** (13 mục: 1 cao, 5 trung bình, 7 thấp)
+- Cao #1 (đổi khoản gốc của lần trả bằng lệnh UPDATE thẳng thì số dư không cập nhật): **đã sửa**, có test.
+- Trung bình: #2 lách khóa đổi loại khoản nợ, #3 ca trả hộ bị chặn khi ví ít tiền, #5 không xóa được tài khoản, #6 số tiền NaN: **đã sửa**, có test.
+  #4 xóa ví có giao dịch: **chưa sửa**, cần anh chốt luật (ghi vào BUG-010, sẽ đưa phương án ở cuối B2).
+- Thấp: #7, #8, #9a, #10, #11 (một phần), #12, #13 **đã sửa**. #9b, #9c, #9d, #11 (chuyển ví mất ví đích) ghi thành BUG-011 đến BUG-014.
+
+**Quyết định mới:** `docs/DECISIONS.md` các dòng 2026-11-15 từ "amount > 0 và lần trả phải trỏ tới khoản nợ" trở xuống
+(thêm hàm `create_wallet`, `plan_repayment`, số tiền phải là số nguyên VND, xóa tài khoản bỏ qua kiểm tra…).
+
+**Câu hỏi cần anh trả lời:** không có. (Luật xóa ví sẽ hỏi gộp ở cuối B2, BUG-010.)
+
+**Rủi ro còn lại**
+- Giữa M2 và M3, giao diện local chưa dùng được các luồng sửa số dư và trả nợ (không ảnh hưởng production).
+- Đồng thời thật chưa được test tự động.
+- Xóa ví đang có giao dịch nợ hoặc chuyển ví có thể bị DB từ chối với thông báo khó hiểu (BUG-010).
+
 ## 2026-11-15: Đóng M1, so baseline với production (Q9)
 - Anh đã liên kết project. Mình chỉ chạy lệnh **đọc** (dump schema, liệt kê edge function), không ghi gì lên production.
 - **Kết quả: baseline khớp production.** Mọi bảng, hàm, trigger (kể cả trigger tạo dữ liệu mặc định khi đăng ký), RLS đều giống.

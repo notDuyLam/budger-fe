@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-11-15**, sau khi người dùng trả lời Q18-Q22. Không còn câu hỏi chờ.
+> Cập nhật lần cuối: **2026-11-15**, sau khi xong M2 (logic tiền trong DB). Đang sang M3.
 
 ---
 
@@ -12,7 +12,7 @@
 
 - **Dự án:** Budger, web app quản lý tiền cá nhân (Next.js 16 + Supabase + Gemini). Hiện chỉ chủ dự án dùng. Mức rủi ro thấp.
   Ưu tiên số 1: **không bao giờ ghi sai số tiền**. Ưu tiên số 2: ghi chép phải nhanh.
-- **Đang ở giai đoạn:** **Đại tu**. Đã xong hẳn mốc M1 (nền móng test, baseline đã khớp production). Sắp làm **M2 (sửa logic tiền trong DB)**.
+- **Đang ở giai đoạn:** **Đại tu**. Đã xong M1 và **M2** (logic tiền trong DB, 163 test pgTAP). Tiếp theo: **M3 (nối giao diện và AI vào logic mới)**.
 - **Dữ liệu production:** chỉ là dữ liệu test (Q18-Q20). Người dùng sẽ reset sau, **trước mắt để nguyên**. Không ghi gì lên production.
 - **Thiết kế đã chốt:** `docs/ARCHITECTURE.md`, mục 1-5 ĐÃ CHỐT (riêng luồng 3 "đồng bộ ngân hàng" ở mục 4 thì chưa).
   **Không được tự đổi.**
@@ -33,7 +33,8 @@
 
 ## 2. Bước tiếp theo
 
-1. **Bắt đầu M2**. Không còn câu hỏi nào đang chờ. Dữ liệu production chỉ là dữ liệu test (Q18-Q20): migration chỉ cần chạy được không lỗi. Người dùng sẽ nhắn "tiếp" để bắt đầu. Danh sách việc ở mục TODO M2 bên dưới.
+1. **Bắt đầu M3** (không cần chờ người dùng). Đọc trước: `docs/reference/database.md` (hàm DB, mã lỗi), spec `transactions.md`, `debts.md`,
+   `dashboard-wallets.md`, `ai-assistant.md` (mục Q21/Q22). Giao diện cũ hiện ghi thẳng vào bảng nên sửa số dư ví và trả nợ đang lỗi trên local. Người dùng sẽ nhắn "tiếp" để bắt đầu. Danh sách việc ở mục TODO M2 bên dưới.
    Spec cần đọc: ARCHITECTURE 2.2, `transactions.md`, `debts.md`, `dashboard-wallets.md`.
 2. (Đã xong 2026-11-15: Q9, baseline khớp production.) Project đã được link. Chỉ dùng `--linked` cho lệnh **đọc**.
 
@@ -43,7 +44,6 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
-| Lệnh bắt đầu M2 | Người dùng nhắn "tiếp" | M2 |
 
 ---
 
@@ -56,16 +56,7 @@
 
 ## 5. TODO
 
-### M2: Logic tiền trong DB (ARCHITECTURE 2.2)
-- [ ] Migration: cột `direction` (+1/−1, bắt buộc với DEBT_REPAYMENT và ADJUSTMENT), `repays_transaction_id`, loại `ADJUSTMENT`, `amount > 0`
-- [ ] Viết lại trigger số dư: chỉ dựa vào chính dòng giao dịch (không đoán hướng tiền)
-- [ ] Chặn số dư ví thường âm (`INSUFFICIENT_BALANCE`), trừ `source = 'notification'`
-- [ ] Trạng thái nợ tự tính: COMPLETED khi tổng trả ≥ gốc. Được trả dư; phần dư gắn vào khoản cuối
-- [ ] Hàm `save_transaction` nhận danh sách dòng (Q21) (gồm tạo đối tác mới, chia khoản trả lần lượt từ khoản cũ nhất theo Q11 = A), `delete_transaction`, `adjust_wallet_balance`
-- [ ] Không cho tắt cờ thẻ tín dụng khi ví đang âm. Thu hồi quyền UPDATE cột `wallets.balance` của client
-- [ ] Migration chuyển dữ liệu cũ: `direction` từ nợ gốc, khoản trả mồ côi giữ chiều cũ (DECISIONS); `amount > 0` NOT VALID; tắt trigger; số dư **không đổi**. Chỉ cần chạy được trên các ca trong `reference/production-data-check.md` (dữ liệu test, Q18-Q20)
-- [ ] pgTAP: T1-T10, D1-D7, D6b, test điều chỉnh số dư. Chuyển test D4 (đang `todo`) thành test thường. Đổi test "HIỆN TẠI: DB chưa chặn âm"
-- [ ] Reviewer → báo cáo mốc vào changelog → commit
+### M2: Logic tiền trong DB: **XONG** (xem mục DONE)
 
 ### M3: Nối giao diện và AI vào logic mới
 - [ ] Form giao dịch, form ví, màn Nợ gọi hàm DB (rpc), không ghi trực tiếp nữa
@@ -94,9 +85,10 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
-| 2026-11-15 | Người dùng trả lời Q18-Q22: dữ liệu production là dữ liệu test (sẽ reset sau, trước mắt để nguyên); duyệt Q21, Q22 | (commit này) |
+| 2026-11-15 | **M2 xong**: migration logic tiền, hàm `save_transaction` / `delete_transaction` / `adjust_wallet_balance` / `create_wallet` / `plan_repayment`, 163 test pgTAP, diễn tập migration trên bản sao dữ liệu production (số dư không đổi), reviewer 13 mục (đã sửa mức cao và 4/5 mức trung bình; còn BUG-010 chờ chốt luật xóa ví) | (commit này) |
+| 2026-11-15 | Người dùng trả lời Q18-Q22: dữ liệu production là dữ liệu test (sẽ reset sau, trước mắt để nguyên); duyệt Q21, Q22 | `44d151f` |
 | 2026-11-15 | Intake Q12-Q17 xong. Cất code đồng bộ ngân hàng (Q12), kiểm dữ liệu production chỉ đọc (Q15), lưu câu mẫu AI (Q17). Phát sinh Q18-Q22 | `aa57764`, `89f251d` (nhánh `bank-sync-wip`) |
-| 2026-11-15 | Q9: dump schema production (chỉ đọc), baseline khớp. Production chưa có cột `source`, chưa có gì của đồng bộ ngân hàng. M1 đóng | (commit này) |
+| 2026-11-15 | Q9: dump schema production (chỉ đọc), baseline khớp. Production chưa có cột `source`, chưa có gì của đồng bộ ngân hàng. M1 đóng | `16ad868` |
 | 2026-11-15 | Tạo `.claude/STATUS.md` (file theo dõi này), CLAUDE.md trỏ tới nó | `85d76ec`, `b92e901` |
 | 2026-11-15 | M1: DB local (Docker), migration baseline tạm và cột `source`, pgTAP 22 test (xác nhận lỗi D4), Vitest 9 test, Playwright 4 test có chặn production, reviewer đã chạy | `15755c8` |
 | 2026-11-15 | Người dùng duyệt Q10 (chỉnh: được trả dư) và Q11 = A. ARCHITECTURE 2-5 chốt | `85d9bb3` |

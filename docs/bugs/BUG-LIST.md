@@ -16,6 +16,11 @@
 | BUG-007 | AI trả số tiền không hợp lệ thì app âm thầm đổi thành 0đ thay vì báo lỗi | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
 | BUG-008 | AI trả loại giao dịch lạ thì app âm thầm đổi thành Chi (EXPENSE) | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
 | BUG-009 | Danh mục AI trả về không khớp thì app âm thầm lấy danh mục đầu tiên | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
+| BUG-010 | Xóa ví (hoặc đối tác) đang có khoản nợ đã trả bị DB từ chối; chưa có quy tắc rõ cho việc xóa ví có giao dịch | Trung bình | Mới | Ví, Nợ | M2 (đọc code) |
+| BUG-011 | Hai thiết bị cùng tạo đối tác mới trùng tên cùng lúc thì ra 2 đối tác | Thấp | Mới | Nợ | Reviewer M2 |
+| BUG-012 | Hai lần lưu nhiều dòng trên 2 ví theo thứ tự ngược nhau có thể deadlock (Postgres tự hủy một bên, dữ liệu nguyên vẹn, người dùng thấy lỗi) | Thấp | Mới | DB | Reviewer M2 |
+| BUG-013 | Chỉ đổi thời điểm giao dịch khi đang có thao tác song song có thể làm "số dư sau giao dịch" hiển thị cũ (số dư ví vẫn đúng) | Thấp | Mới | DB | Reviewer M2 |
+| BUG-014 | Giao dịch chuyển ví có ví đích đã bị xóa thì không sửa được nữa, chỉ xóa được | Thấp | Mới | Giao dịch | Reviewer M2 |
 
 ## Chi tiết
 
@@ -76,3 +81,24 @@
 - Thực tế: danh mục AI trả về không có trong danh sách thì app gán danh mục đầu tiên ("Ăn uống").
 - Mong đợi: để trống danh mục và đánh dấu "cần chọn" trên thẻ xác nhận.
 - Bằng chứng: test Vitest "HIỆN TẠI (BUG-001/BUG-009)".
+
+### BUG-010: Xóa ví hoặc đối tác có khoản nợ đã trả bị từ chối
+- Mức: Trung bình      - Trạng thái: Mới
+- Khu vực: `supabase/migrations/20261115120000_money_logic.sql` (`tx_before_delete`, `tx_before_write`), nút xóa ví ở Dashboard
+      - Nguồn: phát hiện khi viết M2
+- Thực tế: xóa ví thì DB xóa dây chuyền mọi giao dịch của ví (`ON DELETE CASCADE`, có từ trước). Từ M2, nếu ví có khoản nợ đã
+  có lần trả, DB từ chối (`DEBT_HAS_REPAYMENTS`) nên **không xóa được ví**. Tương tự, xóa đối tác có khoản nợ thì DB báo `PARTNER_REQUIRED`.
+  Trước M2, xóa ví âm thầm xóa luôn lịch sử và có thể làm lệch số dư ví khác (giao dịch chuyển ví bị hoàn lại).
+- Mong đợi: có quy tắc rõ (ví dụ: chỉ cho xóa ví không còn giao dịch, hoặc "ẩn ví" thay cho xóa) và giao diện báo lý do dễ hiểu.
+  Đụng tới tiền và DB nên phải hỏi người dùng trước khi sửa.
+- Reviewer M2 (#4) bổ sung: xóa ví A từng chuyển tiền sang ví B thì B bị trừ lại số đã chuyển, có thể báo
+  `INSUFFICIENT_BALANCE` của ví B mà người dùng không hiểu vì sao; còn xóa ví đích thì ví nguồn vẫn bị trừ (không đối xứng).
+  Lần trả nằm ở ví khác với khoản nợ thì khóa ngoại cũng chặn. Riêng **xóa cả tài khoản** thì đã sửa ở M2 (test 006).
+- Bằng chứng: đọc code; sẽ viết test ở B2.
+
+### BUG-011 đến BUG-014: phát hiện mức thấp của reviewer M2
+- Nguồn: báo cáo reviewer M2 (mục #9b, #9c, #9d, #11). Chi tiết ở `docs/history/changelog.md` (báo cáo M2).
+- BUG-011: `save_transaction` tìm tên đối tác rồi mới tạo, không có ràng buộc unique (liên quan BUG-006).
+- BUG-012: khóa ví được sắp theo id trong từng dòng, nhưng giữa các dòng của một lần lưu thì theo thứ tự đầu vào.
+- BUG-013: khi phần chênh lệch của ví bằng 0, ví không bị khóa trước khi tính lại lịch sử.
+- BUG-014: trigger chỉ cho phép thiếu ví đích khi đang xóa ví đích; sửa dòng đó sau này báo `INVALID_TRANSFER`.

@@ -59,7 +59,8 @@ Dựa trên Q4 = A, Q11 = A, ARCHITECTURE 2.2 (được trả dư).
 **Điều không được làm**
 - Đánh dấu cả khoản là đã trả khi mới trả một phần.
 - Đoán hướng tiền từ "khoản PENDING mới nhất" như hiện tại.
-- Tự động xử lý các khoản trả cũ không liên kết được với nợ nào: phải **liệt kê cho người dùng xem trước** khi migration.
+- ~~Tự động xử lý các khoản trả cũ không liên kết được với nợ nào: phải liệt kê cho người dùng xem trước khi migration.~~
+  _Bỏ theo Q18-Q20 (2026-11-15): dữ liệu production là dữ liệu test. Migration giữ đúng chiều cũ của các khoản này, không tự ghép._
 
 **Tiêu chí kiểm (pgTAP + E2E)**
 D1 cho vay 100k, nhận trả 30k: ví +30k, còn nợ 70k, trạng thái PENDING · D2 nhận thêm 70k: COMPLETED ·

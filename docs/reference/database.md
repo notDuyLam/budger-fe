@@ -1,75 +1,121 @@
 # Database: chi tiết kỹ thuật
 
-> Tài liệu tra cứu, mô tả **hiện trạng** (đọc từ các file SQL ngày 2026-11-14). Quyết định về data model nằm ở
-> `docs/ARCHITECTURE.md` mục 2. Mọi thay đổi DB phải hỏi người dùng (`.claude/rules/decisions-policy.md`).
+> Tài liệu tra cứu, mô tả **hiện trạng sau M2** (2026-11-15). Quyết định về data model nằm ở `docs/ARCHITECTURE.md` mục 2.
+> Mọi thay đổi DB phải hỏi người dùng (`.claude/rules/decisions-policy.md`).
 
-## Nguồn SQL (theo thứ tự đã chạy)
-| File | Nội dung | Cách chạy |
-|---|---|---|
-| `supabase/legacy/schema.sql` | 4 bảng gốc, RLS, trigger tạo ví và danh mục mặc định khi đăng ký | Tay, SQL Editor |
-| `supabase/legacy/wallet_balance_trigger.sql` | Cột `note`, hàm `get_transaction_delta`, trigger cập nhật số dư, trigger hoàn PENDING khi xóa trả nợ | Tay |
-| `supabase/legacy/migration_phase6.sql` | Cột ví (`is_credit_card`, `is_hidden`, `color`, `icon`), `categories.icon`, `transactions.to_wallet_id`, trigger hỗ trợ TRANSFER, bảng `chat_messages` | Tay |
-| `supabase/legacy/migration_phase7_balance_history.sql` | `wallet_balance_after`, `to_wallet_balance_after`, hàm `recalculate_wallet_balances`, thay trigger | Tay |
-| `supabase/migrations/20261003150910_raw_notifications.sql` | `transactions.source`, bảng `raw_notifications` | Supabase CLI |
-| `supabase/migrations/20261004163500_parser_templates.sql` | Bảng `parser_templates` | Supabase CLI |
-| `supabase/migrations/20261004165200_add_ignore_type.sql` | Thêm loại `ignore` cho mẫu | Supabase CLI |
-| _(không có file)_ | `wallets.is_balance_masked` | Không rõ, có lẽ thêm qua Dashboard |
+## Nguồn SQL
+Mọi thay đổi DB đều qua `supabase/migrations/` (Q7). Các file SQL chạy tay cũ nằm ở `supabase/legacy/`, chỉ để tham khảo.
 
-**Từ M1 (2026-11-15):** 4 file chạy tay ở trên đã chuyển vào `supabase/legacy/` (chỉ để tham khảo). Nội dung của chúng được gộp,
-theo đúng thứ tự, vào migration **baseline tạm** `supabase/migrations/20260101000000_baseline.sql`, cộng thêm cột `is_balance_masked`.
-Baseline này sẽ được thay bằng dump schema production khi có quyền truy cập (OPEN-QUESTIONS Q9).
-Mọi thay đổi DB từ nay đều qua `supabase/migrations/`.
-Lưu ý: 3 migration của đồng bộ ngân hàng vẫn **chưa commit** nhưng vẫn được áp lên DB local, vì chúng nằm cùng thư mục.
+| Migration | Nội dung |
+|---|---|
+| `20260101000000_baseline.sql` | Gộp 4 file chạy tay cũ theo đúng thứ tự + cột `is_balance_masked`. Đã so khớp với schema production (Q9). **Không bao giờ chạy lên production** (xem `deployment.md`) |
+| `20260102000000_transactions_source.sql` | Cột `transactions.source` (IF NOT EXISTS) |
+| `20261115120000_money_logic.sql` | **M2**: logic tiền mới (mục "Trigger và hàm" bên dưới) và chuyển dữ liệu cũ |
+
+3 migration của đồng bộ ngân hàng (`raw_notifications`, `parser_templates`) đã cất sang nhánh `bank-sync-wip` (`bank-sync-wip.md`).
+Kiểm tra dữ liệu production (chỉ đọc): `supabase/checks/`, kết quả ở `production-data-check.md`.
 
 ## Bảng
 ### `wallets`
 `id`, `user_id` → auth.users (cascade), `name`, `balance NUMERIC(15,2)`, `is_credit_card`, `is_hidden`,
-`is_balance_masked`, `color`, `icon`, `created_at`, `updated_at`
+`is_balance_masked`, `color`, `icon`, `created_at`, `updated_at`.
+- **Client không ghi được `balance`** (quyền theo cột): INSERT chỉ được các cột `id, user_id, name, color, icon, is_credit_card,
+  is_hidden, is_balance_masked`; UPDATE chỉ được `name, color, icon, is_credit_card, is_hidden, is_balance_masked, updated_at`.
+  Tạo ví kèm số dư dùng `create_wallet`, sửa số dư dùng `adjust_wallet_balance`.
 
 ### `categories`
 `id`, `user_id`, `name`, `type` ∈ {INCOME, EXPENSE}, `icon`, `created_at`
 
 ### `debt_partners`
-`id`, `user_id`, `name`, `created_at`. Không có ràng buộc unique tên trong DB, trùng tên chỉ được chặn ở client.
+`id`, `user_id`, `name`, `created_at`. Không có ràng buộc unique tên (BUG-006). `save_transaction` dùng lại đối tác
+có tên trùng (không phân biệt hoa thường, bỏ khoảng trắng đầu cuối) thay vì tạo mới.
 
 ### `transactions`
 | Cột | Ghi chú |
 |---|---|
 | `id`, `user_id` | |
-| `wallet_id` | → wallets, **ON DELETE CASCADE** (xóa ví là xóa luôn giao dịch của ví) |
-| `to_wallet_id` | → wallets, ON DELETE SET NULL. Chỉ dùng cho TRANSFER |
-| `category_id` | → categories, SET NULL |
-| `debt_partner_id` | → debt_partners, SET NULL |
-| `amount NUMERIC(15,2)` | `CHECK amount >= 0` |
-| `type` | INCOME, EXPENSE, TRANSFER, DEBT_LENT, DEBT_BORROWED, DEBT_REPAYMENT |
-| `status` | COMPLETED, PENDING |
+| `wallet_id` | → wallets, **ON DELETE CASCADE** |
+| `to_wallet_id` | → wallets, ON DELETE SET NULL. Chỉ dùng cho TRANSFER (loại khác bị trigger đặt NULL) |
+| `category_id` | → categories, SET NULL. Bị đặt NULL với DEBT_REPAYMENT và ADJUSTMENT |
+| `debt_partner_id` | → debt_partners, SET NULL. Bắt buộc với DEBT_LENT/BORROWED. Với DEBT_REPAYMENT tự lấy từ khoản gốc |
+| `amount NUMERIC(15,2)` | `CHECK amount >= 0` (cũ). Trigger kiểm cho mọi dòng ghi mới và mọi lần đổi số tiền: **số nguyên VND > 0**, không NaN |
+| `type` | INCOME, EXPENSE, TRANSFER, DEBT_LENT, DEBT_BORROWED, DEBT_REPAYMENT, **ADJUSTMENT** |
+| `direction SMALLINT` | **Mới.** +1 / −1, bắt buộc với DEBT_REPAYMENT và ADJUSTMENT, NULL với loại khác (CHECK). Với lần trả nợ: lấy từ khoản gốc (cho vay +1, đi vay −1) và lưu cố định |
+| `repays_transaction_id` | **Mới.** → transactions. Lần trả trỏ tới khoản nợ gốc. Một khoản nợ có nhiều lần trả |
+| `status` | COMPLETED, PENDING. **Do trigger tính**, client không tự đặt được. Nợ: COMPLETED khi tổng trả ≥ gốc |
 | `due_date`, `description`, `note` | |
-| `repaid_by_transaction_id` | → transactions, SET NULL |
+| `repaid_by_transaction_id` | Cột cũ, **ngừng dùng** sau M2 (xóa ở migration sau, BACKLOG K2) |
 | `wallet_balance_after`, `to_wallet_balance_after` | Trigger tính |
-| `source` | mặc định `manual`, hoặc `notification` |
-| `created_at`, `updated_at` | `created_at` được dùng làm thời điểm giao dịch |
+| `source` | `manual` (mặc định) hoặc `notification`. Client (role authenticated) không được tự đặt `notification` |
+| `created_at`, `updated_at` | `created_at` là thời điểm giao dịch và quyết định thứ tự lịch sử. Mặc định `clock_timestamp()` |
 
 ### `chat_messages`
 `id`, `user_id`, `sender` ∈ {user, ai}, `text`, `confirmation_card JSONB`, `created_at`. RLS theo user.
 
-### `raw_notifications`
-`id`, `app`, `text`, `dedupe_key UNIQUE`, `parsed`, `parse_error`, `expense_id` → transactions, `created_at`.
-**Không có `user_id`.** RLS: mọi user đã đăng nhập được SELECT toàn bộ.
+## Ảnh hưởng lên số dư (chỉ phụ thuộc chính dòng đó, N2)
+| Loại | Ví nguồn | Ví đích |
+|---|---|---|
+| INCOME, DEBT_BORROWED | + amount | |
+| EXPENSE, DEBT_LENT | − amount | |
+| TRANSFER | − amount | + amount |
+| DEBT_REPAYMENT, ADJUSTMENT | `direction` × amount | |
 
-### `parser_templates`
-`id`, `app`, `template`, `type` ∈ {expense, income, ignore}, `priority`, `enabled`, `created_at`.
-**Không có `user_id`.** RLS bật, không có policy, nên chỉ service role truy cập được.
+Hàm `tx_effect(type, amount, direction)` trả về cột "Ví nguồn".
 
 ## Trigger và hàm
-| Tên | Khi nào | Làm gì |
+### Trigger trên `transactions`
+| Trigger | Khi nào | Làm gì |
 |---|---|---|
-| `on_auth_user_created` → `handle_new_user()` | Sau khi tạo user | Tạo "Ví tiền mặt" và 12 danh mục mặc định |
-| `on_transaction_changed` → `handle_transaction_changes_after()` | AFTER INSERT/UPDATE/DELETE transactions | Cộng hoặc trừ `wallets.balance` theo delta (và ví đích nếu TRANSFER), rồi gọi `recalculate_wallet_balances` cho các ví liên quan. Bỏ qua khi `pg_trigger_depth() > 1` |
-| `get_transaction_delta(type, amount, partner)` | Trigger gọi | Trả về +/− số tiền. Riêng DEBT_REPAYMENT thì tìm khoản PENDING mới nhất của đối tác để đoán hướng |
-| `recalculate_wallet_balances(wallet_id)` | Trigger gọi | Đi ngược từ số dư hiện tại qua **toàn bộ** giao dịch của ví (mới đến cũ) để ghi `*_balance_after` |
-| `on_repayment_reversal` → `handle_debt_repayment_reversal()` | BEFORE UPDATE transactions | `repaid_by_transaction_id` chuyển từ có giá trị thành NULL thì set `status = PENDING` |
+| `tx_before_write` | BEFORE INSERT, UPDATE của các cột nghiệp vụ | Kiểm tra và chuẩn hóa: số tiền > 0, ví/ví đích/danh mục/đối tác thuộc đúng user, TRANSFER hợp lệ, lần trả phải trỏ tới khoản nợ (lấy `direction` và đối tác từ khoản gốc), không đổi loại/đối tác của khoản nợ đã có lần trả, không hạ gốc dưới số đã trả, tự tính `status` |
+| `tx_before_delete` | BEFORE DELETE | Từ chối xóa khoản nợ đã có lần trả |
+
+Khi đang **xóa tài khoản** (cascade từ `auth.users`), các kiểm tra nghiệp vụ ở trên và kiểm tra số dư âm được bỏ qua để việc xóa không bị chặn.
+| `tx_after_balance` | AFTER INSERT, DELETE, UPDATE của cột ảnh hưởng số dư | Gỡ ảnh hưởng cũ, áp ảnh hưởng mới lên `wallets.balance` (khóa ví theo thứ tự id). Chặn khi ví thường **giảm** xuống dưới 0 (Q5, Q14), trừ `source = notification`. Tính lại lịch sử số dư các ví liên quan |
+| `tx_after_debt_status` | AFTER thay đổi lần trả | Tính lại trạng thái khoản nợ gốc (cũ và mới) |
+
+Cập nhật chỉ cột `wallet_balance_after` (khi tính lại lịch sử) không kích hoạt lại các trigger trên, nhờ dùng `UPDATE OF <cột>`.
+
+### Trigger khác
+| Trigger | Làm gì |
+|---|---|
+| `on_auth_user_created` → `handle_new_user()` | Tạo "Ví tiền mặt" (số dư 0) và 12 danh mục mặc định khi đăng ký |
+| `wallet_before_update` | Không cho tắt cờ thẻ tín dụng khi ví đang âm |
+
+### Hàm cho client (`supabase.rpc`, chạy với quyền người dùng, RLS áp dụng, `anon` không gọi được)
+| Hàm | Làm gì |
+|---|---|
+| `save_transaction(p_rows jsonb) → jsonb` | Tạo hoặc sửa **một hoặc nhiều** dòng trong một transaction. Dòng mới làm tiền vào (INCOME, DEBT_BORROWED) được ghi trước (ca trả hộ Q21 không bị chặn khi ví ít tiền); id trả về theo thứ tự đầu vào. Mỗi phần tử: `id` (có = sửa), `type`, `amount`, `wallet_id`, `to_wallet_id`, `category_id`, `debt_partner_id`, `new_partner_name`, `repays_transaction_id`, `split` (lần trả mới, mặc định true), `due_date`, `description`, `note`. Khi sửa phải gửi đủ trường. Trả về mảng id |
+| `delete_transaction(p_id)` | Xóa một dòng (trigger hoàn số dư, cập nhật nợ gốc) |
+| `adjust_wallet_balance(p_wallet_id, p_new_balance, p_note)` → uuid | Ghi một dòng ADJUSTMENT "Balance adjustment" cho phần chênh lệch. Trả NULL nếu không đổi |
+| `create_wallet(p_name, p_initial_balance, p_is_credit_card, p_is_hidden, p_is_balance_masked, p_color, p_icon)` → uuid | Tạo ví số dư 0, kèm ADJUSTMENT "Initial balance" nếu có số dư ban đầu |
+| `plan_repayment(p_debt_id, p_amount)` → bảng (debt_id, amount) | Cách chia một lần trả (Q11): khoản được chọn trước, rồi các khoản cùng chiều còn nợ của đối tác từ cũ đến mới; phần dư gắn vào khoản cuối. Dùng để xem trước trên thẻ xác nhận |
+| `debt_paid(p_debt_id)` → numeric | Tổng đã trả của một khoản nợ |
+
+### Hàm nội bộ (client không gọi được)
+`recalc_wallet_history(wallet_id)` (tính lại "số dư sau giao dịch" bằng một câu UPDATE, chỉ ghi dòng thật sự đổi), `_user_exists(user_id)`,
+`_migrate_legacy_money_data()` (chuyển dữ liệu cũ; tắt trigger trong lúc chuyển, số dư không đổi; chạy lại an toàn).
+
+## Mã lỗi
+Hàm và trigger báo lỗi bằng `RAISE EXCEPTION` (SQLSTATE `P0001`): `message` là mã dưới đây, `details` là JSON cho giao diện.
+
+| Mã | Khi nào | `details` |
+|---|---|---|
+| `INSUFFICIENT_BALANCE` | Ví thường giảm xuống dưới 0 | `wallet_id`, `wallet_name`, `balance` (số dư trước), `change` |
+| `INVALID_AMOUNT` | Số tiền ≤ 0, thiếu, NaN hoặc không phải số nguyên | `amount` |
+| `INVALID_TRANSFER` | Thiếu ví đích hoặc chuyển cho chính nó | `reason` |
+| `WALLET_NOT_OWNED`, `CATEGORY_NOT_OWNED`, `PARTNER_NOT_OWNED` | Tham chiếu dữ liệu không thuộc user | `wallet_id` |
+| `PARTNER_REQUIRED` | Khoản nợ không có đối tác | |
+| `REPAYMENT_TARGET_INVALID` | Lần trả không trỏ tới khoản nợ hợp lệ | `reason` |
+| `DEBT_HAS_REPAYMENTS` | Xóa khoản nợ đã có lần trả | `debt_id` |
+| `DEBT_AMOUNT_BELOW_PAID` | Hạ số gốc dưới số đã trả | `paid` |
+| `DEBT_LOCKED` | Đổi loại hoặc đối tác của khoản nợ đã có lần trả | `paid` |
+| `INVALID_ADJUSTMENT` | ADJUSTMENT thiếu chiều | |
+| `CREDIT_FLAG_NEGATIVE` | Tắt cờ thẻ tín dụng khi ví đang âm | `balance` |
+| `SOURCE_NOT_ALLOWED` | Client tự gắn `source = notification` | |
+| `NOT_AUTHENTICATED`, `TRANSACTION_NOT_FOUND`, `WALLET_NOT_FOUND`, `INVALID_PAYLOAD` | | |
+
+Quyền ghi `wallets.balance` bị từ chối trả lỗi Postgres `42501` (permission denied).
 
 ## RLS
 - `wallets`, `categories`, `debt_partners`, `transactions`, `chat_messages`: `auth.uid() = user_id` cho mọi thao tác.
-- `raw_notifications`: SELECT cho mọi user đã đăng nhập (`USING (true)`).
-- `parser_templates`: không có policy, chỉ service role.
+- Trigger chạy `SECURITY DEFINER` (để cập nhật số dư) nhưng tự kiểm tra ví, danh mục, đối tác, khoản nợ thuộc đúng user.
