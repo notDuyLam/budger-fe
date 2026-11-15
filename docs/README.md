@@ -5,6 +5,7 @@ Bắt đầu từ `../CLAUDE.md` (quy tắc làm việc). File này chỉ để 
 ## Điều phối (đọc thường xuyên)
 | File | Dùng để | Ai sửa |
 |---|---|---|
+| `../.claude/STATUS.md` | **Đang làm gì, bước tiếp theo** (TODO / IN PROGRESS / DONE). Đọc đầu tiên sau CLAUDE.md | Agent, cập nhật cùng commit với việc đổi trạng thái |
 | `ARCHITECTURE.md` | Các quyết định lớn **đã chốt** (stack, data model, auth, luồng dữ liệu, triển khai) | Chỉ khi người dùng đồng ý |
 | `DECISIONS.md` | Nhật ký quyết định nhỏ do agent tự đưa ra | Agent |
 | `OPEN-QUESTIONS.md` | Câu hỏi đang chờ người dùng trả lời | Agent ghi, người dùng trả lời |

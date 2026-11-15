@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-11-15**, sau commit `15755c8`.
+> Cập nhật lần cuối: **2026-11-15**, sau commit `b92e901` (rà docs, giải thích file chưa commit).
 
 ---
 
@@ -95,6 +95,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-11-15 | Tạo `.claude/STATUS.md` (file theo dõi này), CLAUDE.md trỏ tới nó | `85d76ec`, `b92e901` |
 | 2026-11-15 | M1: DB local (Docker), migration baseline tạm và cột `source`, pgTAP 22 test (xác nhận lỗi D4), Vitest 9 test, Playwright 4 test có chặn production, reviewer đã chạy | `15755c8` |
 | 2026-11-15 | Người dùng duyệt Q10 (chỉnh: được trả dư) và Q11 = A. ARCHITECTURE 2-5 chốt | `85d9bb3` |
 | 2026-11-14 | Người dùng trả lời Q1-Q8 (Stack chốt, chọn A cho Q2-Q8). Đồng bộ ngân hàng đưa ra ngoài phạm vi. Viết spec, roadmap, hệ thống ghi bug, luật commit | `d6add23` |
