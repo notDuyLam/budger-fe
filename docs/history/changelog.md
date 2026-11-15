@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-11-15: Chốt thiết kế đại tu
+- Người dùng duyệt Q10 (ARCHITECTURE 2-5, spec, roadmap) với một chỉnh sửa: được trả nợ dư. Q11 = A.
+- Spec Nợ được cập nhật: chia khoản trả lần lượt từ khoản cũ nhất, phần dư gắn vào khoản cuối.
+- Q9: người dùng đã đăng nhập Supabase CLI. Còn chờ liên kết project (bước cần mật khẩu DB, người dùng tự gõ).
+
 ## 2026-11-14: Intake đợt đại tu
 - Người dùng trả lời Q1-Q8: chốt Stack (ARCHITECTURE mục 1); chọn phương án A cho Q2-Q8.
 - Đồng bộ ngân hàng được đưa ra ngoài phạm vi đại tu. Đã đánh giá mức độ hoàn thành của nó (ở mức prototype).

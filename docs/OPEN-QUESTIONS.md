@@ -8,33 +8,12 @@
 ## Đang chờ
 
 ### Q9. Quyền truy cập Supabase production để dump schema (cần cho Q7)
-- **Cần từ anh**, chọn một trong hai:
-  - (a) Chạy `npx supabase login` trên máy này, rồi cho mình biết project ref (chuỗi trong URL Supabase, dạng `abcd1234…`) và mật khẩu database.
-  - (b) Tự chạy `npx supabase db dump --linked -f schema_prod.sql` rồi gửi file cho mình.
-- **Đề xuất:** (a). Mình sẽ chỉ chạy lệnh **đọc** schema (`db dump`, `db diff`), không ghi gì lên production cho tới khi anh duyệt ở mốc M5.
+- Anh đã đăng nhập Supabase CLI (2026-11-15). Project ref là `xdglfuitwhxmqkftzcwb` (mình lấy từ URL trong `.env.local`).
+- **Còn thiếu:** liên kết project. Bước này cần mật khẩu database, và anh tự gõ để mật khẩu không đi qua chat
+  (hướng dẫn ở báo cáo ngày 2026-11-15, xem `history/changelog.md`).
+- Mình chỉ chạy lệnh **đọc** schema (`db dump`, `db diff`), không ghi gì lên production trước bước Triển khai.
 - **Mặc định tạm dùng:** dựng baseline từ các file SQL trong repo, cộng thêm cột `is_balance_masked`. Khi có dump thật thì so lại với baseline này.
 - **Ảnh hưởng:** M1 (baseline). Phần test và các mốc khác vẫn làm tiếp được.
-- **Trạng thái:** chờ
-
-### Q10. Duyệt thiết kế chi tiết và kế hoạch đại tu (cổng duyệt trước khi code)
-Cần anh duyệt 4 thứ:
-1. `ARCHITECTURE.md` mục 2.2 (data model đích) và 3.2 (đăng nhập đích).
-2. Spec trong các file tính năng: `transactions.md`, `dashboard-wallets.md`, `debts.md`, `auth-account.md`.
-3. Các mốc trong `history/roadmap.md`.
-4. Đề xuất cho mục 4 của ARCHITECTURE: chốt luồng 1 và 2, để luồng 3 (đồng bộ ngân hàng) chưa chốt.
-- **Đề xuất:** "ok" cả 4.
-- **Mặc định tạm dùng:** chưa code gì. Trong lúc chờ, chỉ chuẩn bị những việc không phụ thuộc vào đáp án (cài công cụ test).
-- **Ảnh hưởng:** toàn bộ đợt đại tu.
-- **Trạng thái:** chờ
-
-### Q11. Cách nhập một lần trả lớn hơn số nợ còn lại
-Ví dụ: A còn nợ anh 2 khoản, 100k và 50k. A trả anh 150k.
-- **Lựa chọn:**
-  - **A (đề xuất):** trả lần lượt từ khoản cũ nhất. App tự tách thành 2 dòng trả (100k + 50k) trong cùng một lần lưu, và thẻ xác nhận hiện rõ "trả khoản 100k (hết) + khoản 50k (hết)". Anh vẫn chỉ bấm Lưu một lần.
-  - **B:** báo lỗi "khoản này chỉ còn 100k", anh tự nhập 2 lần. Đơn giản hơn nhưng tốn thêm thao tác.
-  - **C:** cho phép trả dư, phần dư thành một khoản nợ mới theo chiều ngược lại. Linh hoạt nhất nhưng dễ gây khó hiểu.
-- **Mặc định tạm dùng:** B (an toàn nhất) cho tới khi anh trả lời.
-- **Ảnh hưởng:** spec `debts.md`, hàm `save_transaction`, AI chat.
 - **Trạng thái:** chờ
 
 ---
@@ -51,3 +30,5 @@ Ví dụ: A còn nợ anh 2 khoản, 100k và 50k. A trả anh 150k.
 | Q6 | Đồng bộ ngân hàng: chọn ví, chống trùng | A: mẫu chỉ định ví, không đoán; chống trùng bằng mã giao dịch hoặc số dư | 2026-11-14 | **Hoãn**: đồng bộ ngân hàng ngoài phạm vi đại tu. Ghi ở `BACKLOG.md` |
 | Q7 | Hợp nhất migration | A: dump baseline, mọi thay đổi qua `supabase/migrations/` | 2026-11-14 | Cần quyền truy cập, xem Q9 |
 | Q8 | Ngôn ngữ giao diện | A: giữ tiếng Anh | 2026-11-14 | |
+| Q10 | Duyệt ARCHITECTURE 2.2/3.2, spec, roadmap, mục 4 | Ok, trừ ràng buộc "không được trả vượt số còn nợ": **được trả dư** | 2026-11-15 | ARCHITECTURE 2-5 chuyển sang ĐÃ CHỐT |
+| Q11 | Trả lớn hơn số còn nợ | A: chia lần lượt vào các khoản cũ nhất trong một lần Lưu | 2026-11-15 | Kết hợp với "được trả dư": phần dư gắn vào khoản cuối |

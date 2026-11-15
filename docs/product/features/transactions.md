@@ -33,7 +33,7 @@ Màn hình: `/transactions`, tab **History**. Code: `src/app/(main)/transactions
 - Bộ lọc **đối tác nợ chỉ hiện** khi loại giao dịch đang chọn là DEBT_LENT, DEBT_BORROWED hoặc DEBT_REPAYMENT.
 - Có cột số dư sau giao dịch (commit gần nhất).
 
-## Spec: đại tu logic tiền (CHỜ DUYỆT, Q10)
+## Spec: đại tu logic tiền (ĐÃ DUYỆT 2026-11-15)
 Dựa trên ARCHITECTURE 2.2 (Q3, Q4, Q5 = A).
 
 **Input**

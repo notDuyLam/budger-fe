@@ -27,7 +27,7 @@
 | Ngôn ngữ giao diện | Tiếng Anh (Q8 = A) |
 
 ## 2. Data model
-**Trạng thái:** HƯỚNG ĐÃ DUYỆT (2026-11-14: Q3 = A, Q4 = A, Q5 = A). **Thiết kế chi tiết bên dưới đang chờ duyệt.**
+**Trạng thái:** ĐÃ CHỐT (2026-11-15). Hướng: Q3 = A, Q4 = A, Q5 = A, Q11 = A. Thiết kế chi tiết 2.2 duyệt ở Q10, có một chỉnh sửa: **được trả dư**.
 Chi tiết cột của hiện trạng: `docs/reference/database.md`
 
 ### 2.1 Hiện trạng
@@ -39,7 +39,7 @@ Chi tiết cột của hiện trạng: `docs/reference/database.md`
 - Số dư ví do trigger cập nhật. Ngoại lệ: người dùng ghi đè số dư trực tiếp được.
   Với giao dịch trả nợ, trigger **đoán lại hướng tiền** mỗi lần chạy.
 
-### 2.2 Thiết kế đích (chờ duyệt)
+### 2.2 Thiết kế đích (đã chốt 2026-11-15)
 Ba nguyên tắc:
 - **(N1)** Mọi thay đổi số dư ví đều phải đi qua một dòng trong `transactions`, không có ngoại lệ.
 - **(N2)** Ảnh hưởng của một giao dịch lên số dư chỉ phụ thuộc vào **chính dòng đó**: loại, số tiền, hướng.
@@ -59,7 +59,9 @@ Ràng buộc mới:
 - **Không cho số dư ví thường âm (Q5)**: trigger báo lỗi `INSUFFICIENT_BALANCE` khi một giao dịch làm ví thường
   (`is_credit_card = false`) xuống dưới 0. Ngoại lệ: giao dịch có `source = 'notification'` vẫn được ghi (dùng cho
   đồng bộ ngân hàng sau này).
-- Một lần trả không được vượt **số nợ còn lại** của khoản nợ gốc.
+- **Được trả dư** (người dùng quyết ngày 2026-11-15, ví dụ trả thêm để cảm ơn). Một lần trả lớn hơn số còn nợ sẽ được chia
+  lần lượt vào các khoản cũ nhất (Q11 = A). Phần dư sau khi đã trả hết mọi khoản thì gắn vào khoản cuối cùng: khoản đó hiện
+  "trả dư X", còn nợ = 0. Ví vẫn đổi **đúng toàn bộ số tiền thực trả**. Phần dư **không** tạo khoản nợ ngược chiều.
 - `amount > 0` với mọi loại giao dịch (hiện tại cho phép bằng 0).
 - Client **không được ghi trực tiếp** cột `wallets.balance` (thu hồi quyền UPDATE trên cột này của role `authenticated`).
   Ví mới tạo có số dư 0, kèm một dòng `ADJUSTMENT` "Số dư ban đầu" nếu người dùng nhập số dư.
@@ -79,7 +81,7 @@ Chuyển dữ liệu cũ (chạy trên production, **sẽ hỏi lại trước k
 - Sao lưu (dump) dữ liệu trước khi chạy.
 
 ## 3. Đăng nhập / phân quyền
-**Trạng thái:** HƯỚNG ĐÃ DUYỆT (2026-11-14: Q2 = A). **Thiết kế chi tiết bên dưới đang chờ duyệt.**
+**Trạng thái:** ĐÃ CHỐT (2026-11-15). Hướng Q2 = A, thiết kế chi tiết 3.2 duyệt ở Q10.
 
 ### 3.1 Hiện trạng
 - Supabase Auth, email + mật khẩu.
@@ -88,7 +90,7 @@ Chuyển dữ liệu cũ (chạy trên production, **sẽ hỏi lại trước k
 - Service role được dùng ở `/api/unparsed`, `src/app/actions/templates.ts`, edge function `notify`. Hai chỗ đầu
   **không kiểm tra đăng nhập**. Riêng server action nhận `userId` do client gửi lên.
 
-### 3.2 Thiết kế đích (chờ duyệt)
+### 3.2 Thiết kế đích (đã chốt 2026-11-15)
 - **Mọi API route và server action** đều xác thực phiên đăng nhập ở server (gọi `supabase.auth.getUser(token)`), không tin
   `userId` do client gửi. Thiếu hoặc sai token thì trả 401.
 - `proxy.ts` bảo vệ **mọi route trong nhóm `(main)`** (tính theo danh sách loại trừ, không liệt kê từng route), và chuyển về
@@ -98,10 +100,7 @@ Chuyển dữ liệu cũ (chạy trên production, **sẽ hỏi lại trước k
   action templates) **làm cùng lúc với tính năng đồng bộ ngân hàng**, không nằm trong đợt đại tu này (xem DECISIONS 2026-11-14).
 
 ## 4. Sơ đồ thành phần và luồng dữ liệu
-**Trạng thái:** CHƯA CHỐT. Người dùng cần thêm thông tin về đồng bộ ngân hàng
-(xem `product/features/bank-notification-sync.md` mục "Mức độ hoàn thành").
-**Đề xuất:** chốt luồng 1 và 2 ngay bây giờ (có điều chỉnh theo mục 2.2: ghi qua hàm DB). Luồng 3 để CHƯA CHỐT cho tới
-khi làm tính năng đồng bộ ngân hàng.
+**Trạng thái:** Luồng 1 và 2: ĐÃ CHỐT (2026-11-15). Luồng 3 (đồng bộ ngân hàng): CHƯA CHỐT, chờ giai đoạn làm tính năng đó.
 
 ```
                 ┌──────────────────────── Trình duyệt (mobile / PC) ─────────────────────────┐
@@ -132,10 +131,10 @@ Các luồng:
    áp `parser_templates` rồi tới parser cứng. Khớp thì tạo giao dịch, không khớp thì hiện ở `/unparsed`.
 
 ## 5. Cách triển khai
-**Trạng thái:** HƯỚNG ĐÃ DUYỆT (2026-11-14: Q7 = A). Chi tiết: `docs/reference/deployment.md`
+**Trạng thái:** ĐÃ CHỐT (2026-11-15). Hướng Q7 = A, duyệt ở Q10. Chi tiết: `docs/reference/deployment.md`
 
 - Frontend: Vercel tự deploy khi có commit lên `main`. Đợt đại tu làm trên nhánh riêng và chỉ merge vào `main` khi nghiệm thu.
-- Database, **thiết kế đích**:
+- Database:
   - Dump schema production thành một migration baseline trong `supabase/migrations/`.
   - Từ đó trở đi **mọi thay đổi DB đều qua `supabase/migrations/`**. Các file `.sql` chạy tay cũ chuyển vào
     `supabase/legacy/` (chỉ để tham khảo).

@@ -25,8 +25,8 @@ Màn hình: `/debts` (Debt Ledger). Code: `src/app/(main)/debts/page.tsx`, trigg
   mới nhất của đối tác. Không tìm thấy thì mặc định là mình trả (−).
 - Thẻ tín dụng **không** đi qua màn Nợ. Chi bằng thẻ là EXPENSE trên ví thẻ, trả thẻ là TRANSFER.
 
-## Spec: trả nợ từng phần, hướng tiền cố định (CHỜ DUYỆT, Q10)
-Dựa trên Q4 = A, ARCHITECTURE 2.2. Phần trả vượt số nợ còn lại phụ thuộc Q11 (tạm dùng phương án B).
+## Spec: trả nợ từng phần, hướng tiền cố định (ĐÃ DUYỆT 2026-11-15)
+Dựa trên Q4 = A, Q11 = A, ARCHITECTURE 2.2 (được trả dư).
 
 **Input**
 - Tạo nợ (DEBT_LENT / DEBT_BORROWED): đối tác, số tiền gốc, ví, ngày hẹn trả.
@@ -41,8 +41,16 @@ Dựa trên Q4 = A, ARCHITECTURE 2.2. Phần trả vượt số nợ còn lại 
 - Màn Nợ hiện "còn nợ X / gốc Y" cho từng khoản. Hai số tổng ở đầu trang tính theo **còn nợ**.
 - Tag: Unpaid (chưa trả đồng nào), **Partially paid** (mới), Paid, Overdue (quá hạn mà còn nợ).
 
+- **Trả lớn hơn số còn nợ của khoản được chọn (Q11 = A):** app chia lần lượt vào các khoản **cùng chiều** của đối tác,
+  từ cũ đến mới, mỗi khoản một dòng trả, tất cả trong **một lần Lưu**. Thẻ xác nhận hiện rõ cách chia.
+  Ví dụ: A còn nợ 100k và 50k, A trả 150k thì app ghi 2 dòng: 100k (hết) và 50k (hết).
+- **Trả dư:** sau khi đã trả hết mọi khoản cùng chiều mà vẫn còn tiền, phần dư gắn vào khoản cuối cùng. Khoản đó hiện
+  "Paid, trả dư X", còn nợ = 0. Ví đổi đúng **toàn bộ** số tiền thực trả.
+  Ví dụ: A nợ 100k, A trả 120k thì ví +120k, khoản nợ Paid và hiện "trả dư 20k".
+
 **Ràng buộc**
-- Số tiền một lần trả ≤ còn nợ (Q11, tạm dùng B: vượt thì báo lỗi và hiện số còn nợ).
+- Được trả dư. Phần dư không tạo khoản nợ ngược chiều, không tính vào báo cáo thu chi.
+- Còn nợ không bao giờ âm: còn nợ = max(0, gốc − tổng đã trả).
 - Sửa số tiền gốc xuống thấp hơn tổng đã trả thì bị từ chối.
 - Xóa một khoản nợ đã có lần trả thì bị từ chối, báo "hãy xóa các lần trả trước".
 - Không đối tác nào có khoản chưa trả theo đúng chiều thì AI hoặc form báo lỗi, không tạo giao dịch trả "mồ côi".
@@ -56,7 +64,8 @@ Dựa trên Q4 = A, ARCHITECTURE 2.2. Phần trả vượt số nợ còn lại 
 **Tiêu chí kiểm (pgTAP + E2E)**
 D1 cho vay 100k, nhận trả 30k: ví +30k, còn nợ 70k, trạng thái PENDING · D2 nhận thêm 70k: COMPLETED ·
 D3 xóa lần trả 70k: về PENDING, ví −70k · D4 sửa lần trả 30k thành 40k: ví thêm đúng +10k (**test hồi quy cho lỗi hiện tại**) ·
-D5 đi vay rồi trả: ví giảm · D6 trả vượt số còn nợ thì bị từ chối · D7 xóa khoản nợ đã có lần trả thì bị từ chối ·
+D5 đi vay rồi trả: ví giảm · D6 hai khoản 100k và 50k, trả 150k: 2 dòng trả, cả hai khoản Paid, ví +150k ·
+D6b một khoản 100k, trả 120k: Paid, trả dư 20k, ví +120k · D7 xóa khoản nợ đã có lần trả thì bị từ chối ·
 D8 AI "A trả tôi 50k" chọn đúng khoản và đúng chiều.
 
 ## Vấn đề đã biết

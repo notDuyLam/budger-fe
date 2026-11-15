@@ -13,7 +13,7 @@ Màn hình: `/login`, menu tài khoản trên Header. Code: `src/app/login/page.
 - **Không có màn tài khoản riêng.** Thông tin tài khoản và nút đăng xuất nằm trong dropdown trên Header.
 - Giao diện có Light/Dark mode, lưu lựa chọn trong `localStorage`. Font: Plus Jakarta Sans và Lexend. Giao diện bằng tiếng Anh.
 
-## Spec: siết đăng nhập (CHỜ DUYỆT, Q10)
+## Spec: siết đăng nhập (ĐÃ DUYỆT 2026-11-15)
 Dựa trên Q2 = A, ARCHITECTURE 3.2. Không gồm phần của đồng bộ ngân hàng (`/api/unparsed`, server action templates, edge function).
 
 **Input**

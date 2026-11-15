@@ -24,7 +24,7 @@ Màn hình: `/dashboard`. Code: `src/app/(main)/dashboard/page.tsx`
 - Ví thường không được âm. Hiện chỉ chặn ở client, xem `docs/OPEN-QUESTIONS.md` Q5.
 - Khi đăng ký tài khoản mới, hệ thống tự tạo ví "Ví tiền mặt" (số dư 0).
 
-## Spec: điều chỉnh số dư bằng giao dịch (CHỜ DUYỆT, Q10)
+## Spec: điều chỉnh số dư bằng giao dịch (ĐÃ DUYỆT 2026-11-15)
 Dựa trên Q3 = A, ARCHITECTURE 2.2.
 
 **Input**
