@@ -41,8 +41,8 @@ Có test Deno cho phần bóc tách: `parsers_test.ts`, `templates_test.ts`.
 | Thành phần | Tình trạng | Ghi chú |
 |---|---|---|
 | Code nằm ở đâu | **Chưa commit** | Toàn bộ là file chưa track hoặc đang sửa trong working tree. Vercel chưa deploy phần frontend của nó (Vercel chỉ deploy những gì đã commit lên `main`) |
-| Edge function `notify` | Code xong khung: xác thực, lưu thô, chống trùng, áp mẫu, tạo giao dịch | **Không rõ đã deploy lên Supabase chưa**, cần anh xác nhận. Máy này chưa cài Deno nên chưa chạy được test |
-| Bảng DB (3 migration) | Có file migration | **Không rõ đã chạy trên production chưa** |
+| Edge function `notify` | Code xong khung: xác thực, lưu thô, chống trùng, áp mẫu, tạo giao dịch | **Chưa deploy** (xác nhận 2026-11-15: production không có edge function nào). Máy này chưa cài Deno nên chưa chạy được test |
+| Bảng DB (3 migration) | Có file migration | **Chưa chạy trên production** (xác nhận 2026-11-15 bằng dump schema: production không có 2 bảng này) |
 | Parser viết cứng | Mới là mẫu giả | Có hàm cho Vietcombank, Techcombank và một parser chung, nhưng code tự ghi chú "Placeholder, needs real samples". Chưa có mẫu thông báo thật nào |
 | Mẫu do người dùng tạo (`parser_templates`) | Chạy được ở mức logic, có test | Đây mới là cơ chế chính. Parser cứng chỉ là phương án dự phòng |
 | Màn `/unparsed`, `/templates` | Có giao diện, gọi được server action | Chưa có trong BottomNav trên mobile, chỉ có trong Sidebar trên PC (thay đổi chưa commit) |

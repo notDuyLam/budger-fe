@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-11-15**, sau commit `b92e901` (rà docs, giải thích file chưa commit).
+> Cập nhật lần cuối: **2026-11-15**, sau khi đóng M1 (Q9).
 
 ---
 
@@ -12,7 +12,7 @@
 
 - **Dự án:** Budger, web app quản lý tiền cá nhân (Next.js 16 + Supabase + Gemini). Hiện chỉ chủ dự án dùng. Mức rủi ro thấp.
   Ưu tiên số 1: **không bao giờ ghi sai số tiền**. Ưu tiên số 2: ghi chép phải nhanh.
-- **Đang ở giai đoạn:** **Đại tu**. Đã xong mốc M1 (nền móng test). Sắp làm **M2 (sửa logic tiền trong DB)**.
+- **Đang ở giai đoạn:** **Đại tu**. Đã xong hẳn mốc M1 (nền móng test, baseline đã khớp production). Sắp làm **M2 (sửa logic tiền trong DB)**.
 - **Thiết kế đã chốt:** `docs/ARCHITECTURE.md`, mục 1-5 ĐÃ CHỐT (riêng luồng 3 "đồng bộ ngân hàng" ở mục 4 thì chưa).
   **Không được tự đổi.**
 - **Spec đã duyệt:** phần "Spec" trong `docs/product/features/` các file `transactions.md`, `dashboard-wallets.md`, `debts.md`, `auth-account.md`.
@@ -35,8 +35,7 @@
 
 1. **Bắt đầu M2** (không phụ thuộc Q9). Người dùng sẽ nhắn "tiếp" để bắt đầu. Danh sách việc ở mục TODO M2 bên dưới.
    Spec cần đọc: ARCHITECTURE 2.2, `transactions.md`, `debts.md`, `dashboard-wallets.md`.
-2. **Song song, khi người dùng báo "đã link" (Q9):** chạy `npx supabase db dump --linked` (chỉ đọc), so với baseline, sửa baseline
-   nếu khác, rồi đóng phần còn lại của M1.
+2. (Đã xong 2026-11-15: Q9, baseline khớp production.) Project đã được link. Chỉ dùng `--linked` cho lệnh **đọc**.
 
 ---
 
@@ -44,7 +43,7 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
-| Q9: dump schema production | Người dùng tự chạy `npx supabase link --project-ref xdglfuitwhxmqkftzcwb` (nhập mật khẩu DB) rồi báo "đã link" | Phần cuối của M1 (so baseline với production). Không chặn M2 |
+| Code đồng bộ ngân hàng chưa commit | Người dùng trả lời "ok" để cất vào nhánh `bank-sync-wip` (đề xuất), hoặc giữ nguyên | Không chặn M2 |
 | Lệnh bắt đầu M2 | Người dùng nhắn "tiếp" | M2 |
 
 ---
@@ -52,7 +51,7 @@
 ## 4. IN PROGRESS
 | Việc | Ghi chú |
 |---|---|
-| M1: so baseline với production | Bị chặn bởi Q9. Baseline hiện tại là bản tạm dựng từ `supabase/legacy/` |
+| _(không có)_ | |
 
 ---
 
@@ -95,6 +94,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-11-15 | Q9: dump schema production (chỉ đọc), baseline khớp. Production chưa có cột `source`, chưa có gì của đồng bộ ngân hàng. M1 đóng | (commit này) |
 | 2026-11-15 | Tạo `.claude/STATUS.md` (file theo dõi này), CLAUDE.md trỏ tới nó | `85d76ec`, `b92e901` |
 | 2026-11-15 | M1: DB local (Docker), migration baseline tạm và cột `source`, pgTAP 22 test (xác nhận lỗi D4), Vitest 9 test, Playwright 4 test có chặn production, reviewer đã chạy | `15755c8` |
 | 2026-11-15 | Người dùng duyệt Q10 (chỉnh: được trả dư) và Q11 = A. ARCHITECTURE 2-5 chốt | `85d9bb3` |

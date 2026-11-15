@@ -11,7 +11,7 @@
 | D3 | Mẫu bóc tách chỉ định ví; không đoán, không lấy ví đầu tiên | Cao | Q6 = A |
 | D4 | Chống trùng bằng mã giao dịch hoặc số dư trong thông báo, thay cho cách theo phút | Trung bình | Q6 = A |
 | D5 | Cảnh báo khi giao dịch đồng bộ làm ví thường âm (DB đã cho phép từ M2) | Trung bình | Q5 = A |
-| D6 | Thu thập mẫu thông báo thật; mô tả app chuyển tiếp trên điện thoại; xác nhận edge function và migration đã deploy chưa | | Cần anh cung cấp |
+| D6 | Thu thập mẫu thông báo thật; mô tả app chuyển tiếp trên điện thoại; (Đã biết 2026-11-15: edge function `notify` **chưa** deploy; 3 migration của tính năng này **chưa** chạy trên production) | | Cần anh cung cấp |
 
 ## Nợ kỹ thuật
 | # | Việc | Mức |

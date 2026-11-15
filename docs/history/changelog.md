@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-11-15: Đóng M1, so baseline với production (Q9)
+- Anh đã liên kết project. Mình chỉ chạy lệnh **đọc** (dump schema, liệt kê edge function), không ghi gì lên production.
+- **Kết quả: baseline khớp production.** Mọi bảng, hàm, trigger (kể cả trigger tạo dữ liệu mặc định khi đăng ký), RLS đều giống.
+  Khác biệt duy nhất là thứ tự một cột và một dòng chú thích, không ảnh hưởng gì.
+- Phát hiện thêm: production **chưa có** cột `source`. Migration `transactions_source` đã chuẩn bị sẵn sẽ thêm nó lúc triển khai.
+- Đồng bộ ngân hàng **chưa từng được deploy**: production không có 2 bảng của nó và không có edge function nào.
+- M1 hoàn tất.
+
 ## 2026-11-15: Báo cáo mốc M1 (nền móng test và migration)
 **Đã làm**
 - Dựng được DB thử nghiệm trên máy (Docker). Toàn bộ test chạy trên DB này, không bao giờ chạm dữ liệu thật.
