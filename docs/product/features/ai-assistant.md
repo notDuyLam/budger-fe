@@ -36,7 +36,7 @@ Màn hình: `/transactions`, tab **AI Assistant**. Code: `src/app/(main)/transac
 `/api/suggest-icon`: gửi tên danh mục, AI trả về tên một icon. Prompt được thu gọn tối đa để tiết kiệm token.
 
 ## Spec
-_Chưa có. Viết trong giai đoạn Intake. Nên kèm một **bộ câu mẫu** (câu chat → kết quả mong đợi) làm test đo độ chính xác._
+_Chưa có spec riêng (không nằm trong đại tu). Phần AI đổi trong đại tu (trường `repayment_direction`, thẻ xác nhận hiện khoản nợ và cách chia, test D8) đã được duyệt trong spec của `debts.md`. Spec riêng cho AI nên kèm một **bộ câu mẫu** (câu chat → kết quả mong đợi) làm test đo độ chính xác._
 
 ## Vấn đề đã biết
 - Không nói ví thì AI **tự chọn ví** mà không có tín hiệu gì cho người dùng biết, nên dễ ghi nhầm ví nếu không để ý thẻ xác nhận.
