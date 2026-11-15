@@ -6,6 +6,30 @@
 
 ---
 
+## 2026-11-15: Báo cáo mốc M1 (nền móng test và migration)
+**Đã làm**
+- Dựng được DB thử nghiệm trên máy (Docker). Toàn bộ test chạy trên DB này, không bao giờ chạm dữ liệu thật.
+- Gộp các file SQL chạy tay thành một migration "baseline". Từ giờ mọi thay đổi DB đều đi qua thư mục migration.
+  Baseline hiện là bản **tạm**, dựng lại từ các file trong repo, và sẽ được so với production khi có quyền (Q9).
+- Có đủ 3 loại test tự động: test DB (pgTAP), test logic (Vitest), test giao diện chạy trên trình duyệt thật ở cỡ mobile và PC (Playwright).
+- Các test đầu tiên ghi lại cách app tính tiền **hiện tại**, làm lưới an toàn trước khi sửa logic tiền ở M2.
+
+**Kết quả test**
+- DB: 22/22 pass. Riêng 1 test được đánh dấu "lỗi đã biết": **D4 xác nhận có thật**. Sửa số tiền lần trả nợ 100k thành 120k
+  thì ví lệch 40k (ra 930k, đúng phải là 970k). M2 sẽ sửa lỗi này.
+- Logic AI: 9/9 pass. Phát hiện 3 bug mới: BUG-007 (số tiền lỗi thành 0đ), BUG-008 (loại lạ thành Chi), BUG-009 (danh mục lạ thành danh mục đầu tiên).
+- Giao diện: 4/4 pass (đăng nhập, chặn khi chưa đăng nhập, ở cả mobile và PC). Build pass.
+- Lint: 63 lỗi có từ trước đại tu, không tăng thêm (BACKLOG K3).
+
+**Reviewer:** không có vấn đề mức cao. Đã xử lý 3 vấn đề mức trung bình: cột `source` thành migration riêng; tài liệu cách đẩy
+baseline lên production an toàn; thêm đối chứng cho test RLS. Đã xử lý các vấn đề mức thấp: chặn E2E gọi Supabase cloud, kiểm
+key local, cảnh báo lệnh `--linked`, sắp thứ tự test theo thời gian, test thêm xóa chuyển ví và xóa lần trả nợ.
+Còn lại 1 mục, chờ Q9: so baseline với production.
+
+**Quyết định mới:** xem DECISIONS ngày 2026-11-15 (ghim CLI, luật lint tạm, tách hàm AI, chặn E2E, cột source).
+**Câu hỏi chờ anh:** Q9 (liên kết project để dump schema).
+**Rủi ro:** baseline có thể khác production ở chi tiết nhỏ (thứ tự cột, kiểu của `is_balance_masked`). Sẽ biết khi có Q9.
+
 ## 2026-11-15: Chốt thiết kế đại tu
 - Người dùng duyệt Q10 (ARCHITECTURE 2-5, spec, roadmap) với một chỉnh sửa: được trả nợ dư. Q11 = A.
 - Spec Nợ được cập nhật: chia khoản trả lần lượt từ khoản cũ nhất, phần dư gắn vào khoản cuối.

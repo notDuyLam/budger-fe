@@ -29,7 +29,7 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
   Không push nếu người dùng chưa yêu cầu.
 - **Xong một phần lớn là commit ngay.** Ví dụ: xong một mốc đại tu; xong kiểm lại bug cũ; xong ghi bug mới;
   sửa xong một bug hoặc một nhóm bug; cập nhật docs đáng kể.
-- Trước khi commit có code: test, lint và build phải pass. Commit có test đỏ có chủ đích thì ghi rõ trong message.
+- Trước khi commit có code: test và build phải pass; lint không được tăng lỗi so với trước (xem DECISIONS). Commit có test đỏ có chủ đích thì ghi rõ trong message.
 - Message theo dạng `feat|fix|test|docs|refactor|chore: <mô tả>`.
 - Chỉ stage đúng file của phần việc đó, **không** `git add -A`. Không commit `.env*`. Không commit code đồng bộ ngân hàng đang làm dở.
 
@@ -43,7 +43,7 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 - Chạy app (dev): `npm run dev` rồi mở http://localhost:3000
 - Lint: `npm run lint`
 - Build: `npm run build`
-- Test: chưa có (khung test được dựng ở mốc M1: `npm test`, `npm run test:db`, `npm run test:e2e`). DB local: `npx supabase start`
+- Test (cần Docker + `npx supabase start`): `npm test` (Vitest), `npm run test:db` (pgTAP), `npm run test:e2e` (Playwright, chỉ chạy với DB local)
 
 ## Tài liệu
 - `.claude/rules/decisions-policy.md`: quy tắc hỏi và tự quyết

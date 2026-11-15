@@ -6,16 +6,20 @@
 ## Nguồn SQL (theo thứ tự đã chạy)
 | File | Nội dung | Cách chạy |
 |---|---|---|
-| `supabase/schema.sql` | 4 bảng gốc, RLS, trigger tạo ví và danh mục mặc định khi đăng ký | Tay, SQL Editor |
-| `supabase/wallet_balance_trigger.sql` | Cột `note`, hàm `get_transaction_delta`, trigger cập nhật số dư, trigger hoàn PENDING khi xóa trả nợ | Tay |
-| `supabase/migration_phase6.sql` | Cột ví (`is_credit_card`, `is_hidden`, `color`, `icon`), `categories.icon`, `transactions.to_wallet_id`, trigger hỗ trợ TRANSFER, bảng `chat_messages` | Tay |
-| `supabase/migration_phase7_balance_history.sql` | `wallet_balance_after`, `to_wallet_balance_after`, hàm `recalculate_wallet_balances`, thay trigger | Tay |
+| `supabase/legacy/schema.sql` | 4 bảng gốc, RLS, trigger tạo ví và danh mục mặc định khi đăng ký | Tay, SQL Editor |
+| `supabase/legacy/wallet_balance_trigger.sql` | Cột `note`, hàm `get_transaction_delta`, trigger cập nhật số dư, trigger hoàn PENDING khi xóa trả nợ | Tay |
+| `supabase/legacy/migration_phase6.sql` | Cột ví (`is_credit_card`, `is_hidden`, `color`, `icon`), `categories.icon`, `transactions.to_wallet_id`, trigger hỗ trợ TRANSFER, bảng `chat_messages` | Tay |
+| `supabase/legacy/migration_phase7_balance_history.sql` | `wallet_balance_after`, `to_wallet_balance_after`, hàm `recalculate_wallet_balances`, thay trigger | Tay |
 | `supabase/migrations/20261003150910_raw_notifications.sql` | `transactions.source`, bảng `raw_notifications` | Supabase CLI |
 | `supabase/migrations/20261004163500_parser_templates.sql` | Bảng `parser_templates` | Supabase CLI |
 | `supabase/migrations/20261004165200_add_ignore_type.sql` | Thêm loại `ignore` cho mẫu | Supabase CLI |
 | _(không có file)_ | `wallets.is_balance_masked` | Không rõ, có lẽ thêm qua Dashboard |
 
-Chưa có quy trình migration thống nhất. Xem OPEN-QUESTIONS Q7.
+**Từ M1 (2026-11-15):** 4 file chạy tay ở trên đã chuyển vào `supabase/legacy/` (chỉ để tham khảo). Nội dung của chúng được gộp,
+theo đúng thứ tự, vào migration **baseline tạm** `supabase/migrations/20260101000000_baseline.sql`, cộng thêm cột `is_balance_masked`.
+Baseline này sẽ được thay bằng dump schema production khi có quyền truy cập (OPEN-QUESTIONS Q9).
+Mọi thay đổi DB từ nay đều qua `supabase/migrations/`.
+Lưu ý: 3 migration của đồng bộ ngân hàng vẫn **chưa commit** nhưng vẫn được áp lên DB local, vì chúng nằm cùng thư mục.
 
 ## Bảng
 ### `wallets`

@@ -15,3 +15,11 @@
 | 2026-11-14 | Bug ghi ở `docs/bugs/` (danh sách, kiểm lại bug cũ, nhật ký test). BACKLOG chỉ còn việc hoãn và tính năng chờ | Tách bug khỏi backlog để giai đoạn bug có một nơi duy nhất để theo dõi |
 | 2026-11-14 | Đề xuất trong spec: hướng tiền lưu bằng cột `direction` (thay vì tách thành loại giao dịch mới hay dùng số âm) | `amount` luôn dương như hiện tại, và trigger không cần tra dòng khác. Đây là thiết kế chi tiết, chờ duyệt ở Q10 |
 | 2026-11-15 | Trả dư: phần dư gắn vào khoản nợ cuối cùng (hiện "trả dư X"), không tạo nợ ngược chiều, không tính vào báo cáo thu chi | Cách hiểu đơn giản nhất cho yêu cầu "trả thêm để cảm ơn". Không cần cột mới; nếu muốn tính phần dư là chi hoặc thu thì đổi được sau |
+| 2026-11-15 | Ghim Supabase CLI 2.119.0 (devDependency), chưa lên 3.x | Trùng bản CLI đã dùng trong repo (`supabase/.temp`). Bản 3.x là major mới, tránh rủi ro không cần thiết |
+| 2026-11-15 | Luật lint tạm: không được tăng thêm lỗi lint, file mới hoặc file được tách ra phải sạch. 63 lỗi cũ đưa vào BACKLOG K3 | Lint đã fail từ trước đại tu. Sửa hết ngay sẽ đụng vào các page lớn ngoài phạm vi |
+| 2026-11-15 | Tách hàm đọc/chuẩn hóa kết quả AI từ `api/chat/route.ts` sang `src/lib/ai/normalize-transaction.ts`, không đổi hành vi | Route của Next không export được hàm phụ, phải tách ra mới test được |
+| 2026-11-15 | E2E lấy key Supabase local qua `supabase status` và tự chặn nếu URL không phải localhost | Bảo đảm test không bao giờ ghi vào production (luật bug-hunt) |
+| 2026-11-15 | Commit luôn dòng `@types/deno` trong package.json (do phần đồng bộ ngân hàng thêm vào) | Chỉ là gói kiểu dữ liệu cho dev, vô hại. Tách riêng khỏi package-lock thì dễ làm hỏng lock file |
+| 2026-11-15 | Các test ghi lại hành vi sai hiện tại được đặt tên "HIỆN TẠI (BUG-xxx)" (Vitest), hoặc đánh dấu `todo` (pgTAP) | Bộ test vẫn xanh nhưng lỗi đã biết vẫn hiện rõ, và sẽ đổi khi sửa bug |
+| 2026-11-15 | Thêm migration `20260102000000_transactions_source.sql` (cột `source`, IF NOT EXISTS) | Logic tiền ở M2 cần cột này, mà nó chỉ có trong migration đồng bộ ngân hàng chưa commit (reviewer M1). Chạy lại trên production vẫn an toàn |
+| 2026-11-15 | E2E có thêm lớp chặn mọi request tới `*.supabase.co`, và dừng nếu thiếu key local | Góp ý của reviewer M1: phòng trường hợp CLI đổi tên biến hoặc cache cũ còn giữ URL production |

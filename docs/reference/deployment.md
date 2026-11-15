@@ -19,6 +19,26 @@
 | `MY_USER_ID` | User nhận giao dịch đồng bộ |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase tự cung cấp |
 
+## Môi trường test local (từ M1)
+- Cần Docker Desktop đang chạy. `npx supabase start` dựng Postgres, Auth, REST tại `http://127.0.0.1:54321` và áp toàn bộ `supabase/migrations/`.
+- `npx supabase db reset` xóa DB local rồi dựng lại từ migration và `supabase/seed.sql`.
+- `npm test`: Vitest (logic TypeScript). `npm run test:db`: pgTAP (`supabase/tests/`). `npm run test:e2e`: Playwright (`e2e/`).
+- E2E tự lấy URL và key của Supabase **local** (`e2e/local-env.ts`), và **từ chối chạy** nếu URL không phải localhost.
+  Biến môi trường của E2E thắng `.env.local`, nên E2E không bao giờ chạm production.
+- User test của E2E: `e2e@budger.local`, được tạo tự động bởi `e2e/global-setup.ts`.
+- Lớp chặn thứ hai: fixture `e2e/fixtures.ts` chặn mọi request từ trình duyệt tới `*.supabase.co`, và làm test fail nếu có request như vậy.
+
+### Cảnh báo khi đã liên kết project production (`supabase link`)
+- **Không bao giờ** chạy `npm run test:db -- --linked` hay `npx supabase db reset --linked`. Lệnh đầu chạy test trên production,
+  lệnh sau **xóa sạch DB production**. Các lệnh test mặc định luôn chạy local.
+- Dump xong (Q9) thì cân nhắc hủy liên kết: `npx supabase unlink`.
+
+### Lần đầu đẩy migration lên production
+- Baseline `20260101000000_baseline.sql` là bản dựng lại của schema **đã có sẵn** trên production, nên **không bao giờ được chạy lên production**.
+  Trước lần `supabase db push` đầu tiên, phải đánh dấu nó là đã áp:
+  `npx supabase migration repair --status applied 20260101000000`
+- Kiểm tra `npx supabase migration list --linked` trước khi push. Chỉ các migration mới của đại tu được ở trạng thái chờ áp.
+
 ## Quy trình triển khai
 - **Mã nguồn**: GitHub, nhánh chính `main`.
 - **Frontend + API routes**: Vercel nối thẳng với `main`, mỗi lần push sẽ tự build và deploy.

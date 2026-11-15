@@ -13,6 +13,9 @@
 | BUG-004 | Hai danh mục mặc định cùng tên "Khác" (thu và chi) gây chọn nhầm khi giao diện dùng chung | Thấp | Mới | Danh mục, AI | Đọc code |
 | BUG-005 | Tính lại "số dư sau giao dịch" duyệt toàn bộ giao dịch của ví mỗi lần ghi, sẽ chậm dần | Thấp | Mới | DB | Đọc code |
 | BUG-006 | Tên đối tác nợ không có ràng buộc unique trong DB, chỉ chặn ở client | Thấp | Mới | Nợ | Đọc code |
+| BUG-007 | AI trả số tiền không hợp lệ thì app âm thầm đổi thành 0đ thay vì báo lỗi | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
+| BUG-008 | AI trả loại giao dịch lạ thì app âm thầm đổi thành Chi (EXPENSE) | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
+| BUG-009 | Danh mục AI trả về không khớp thì app âm thầm lấy danh mục đầu tiên | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
 
 ## Chi tiết
 
@@ -45,10 +48,31 @@
 
 ### BUG-005: Tính lại lịch sử số dư chậm dần
 - Mức: Thấp      - Trạng thái: Mới
-- Khu vực: `recalculate_wallet_balances` (`supabase/migration_phase7_balance_history.sql`)      - Nguồn: đọc code
+- Khu vực: `recalculate_wallet_balances` (`supabase/legacy/migration_phase7_balance_history.sql`, nay nằm trong baseline)      - Nguồn: đọc code
 - Thực tế: mỗi lần thêm, sửa hoặc xóa một giao dịch đều cập nhật lại **mọi** giao dịch của ví đó. Chi phí tăng theo số giao dịch.
 
 ### BUG-006: Trùng tên đối tác nợ
 - Mức: Thấp      - Trạng thái: Mới
 - Khu vực: `debt_partners`      - Nguồn: đọc code
 - Thực tế: hai thao tác tạo cùng lúc (ví dụ AI và form) có thể tạo 2 đối tác cùng tên.
+
+### BUG-007: Số tiền không hợp lệ thành 0đ
+- Mức: Trung bình      - Trạng thái: Đã xác nhận
+- Khu vực: `src/lib/ai/normalize-transaction.ts` (`validateAndNormalize`)      - Nguồn: đọc code ở M1
+- Thực tế: `amount` không phải số hoặc âm thì bị đặt thành 0. Thẻ xác nhận hiện 0đ và vẫn lưu được (DB đang cho phép `amount = 0`).
+- Mong đợi: báo "không đọc được số tiền, hãy nói lại". Không bao giờ tạo giao dịch 0đ.
+- Bằng chứng: test Vitest "HIỆN TẠI (BUG-007)".
+
+### BUG-008: Loại giao dịch lạ thành Chi
+- Mức: Trung bình      - Trạng thái: Đã xác nhận
+- Khu vực: `normalize-transaction.ts`      - Nguồn: đọc code ở M1
+- Thực tế: `type` ngoài danh sách cho phép thì bị đặt thành EXPENSE mà không báo.
+- Mong đợi: báo lỗi và để người dùng nói lại.
+- Bằng chứng: test Vitest "HIỆN TẠI (BUG-008)".
+
+### BUG-009: Danh mục không khớp thì lấy danh mục đầu tiên
+- Mức: Trung bình      - Trạng thái: Đã xác nhận
+- Khu vực: `normalize-transaction.ts`      - Nguồn: đọc code ở M1. Cùng kiểu lỗi với BUG-001 (ví)
+- Thực tế: danh mục AI trả về không có trong danh sách thì app gán danh mục đầu tiên ("Ăn uống").
+- Mong đợi: để trống danh mục và đánh dấu "cần chọn" trên thẻ xác nhận.
+- Bằng chứng: test Vitest "HIỆN TẠI (BUG-001/BUG-009)".

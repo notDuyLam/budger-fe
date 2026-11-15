@@ -18,6 +18,8 @@
 |---|---|---|
 | K1 | Tách các page quá lớn (transactions khoảng 2.170 dòng, dashboard khoảng 1.100 dòng). Chỉ tách phần nào bị đụng tới khi đại tu | Thấp |
 | K2 | Xóa hẳn cột `repaid_by_transaction_id` sau khi cấu trúc mới chạy ổn | Thấp |
+| K3 | Dọn 63 lỗi lint có từ trước (chủ yếu là kiểu `any` trong các page lớn). Quy định tạm: không được tăng thêm lỗi, file mới phải sạch lint | Thấp |
+| K4 | Nâng Supabase CLI lên bản 3.x (hiện ghim 2.119.0, trùng bản trong `supabase/.temp`) | Thấp |
 
 ## Tính năng chờ (không khẩn cấp)
 | # | Tính năng | Ghi chú |

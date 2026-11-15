@@ -1,0 +1,1 @@
+-- Dữ liệu seed cho Supabase local. User test của E2E được tạo trong e2e/global-setup.ts.
