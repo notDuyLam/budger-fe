@@ -7,7 +7,16 @@
 
 ## Đang chờ
 
-_Không có câu nào đang chờ._
+Intake cho M2 → B2 (2026-11-15). Chi tiết lựa chọn và ví dụ: báo cáo Intake trong phiên ngày 2026-11-15.
+
+| # | Câu hỏi | Đề xuất | Mặc định tạm dùng | Ảnh hưởng | Trạng thái |
+|---|---|---|---|---|---|
+| Q12 | Code đồng bộ ngân hàng chưa commit (gồm 3 migration nằm trong `supabase/migrations/`) | A: cất sang nhánh `bank-sync-wip`, dọn working tree | Giữ nguyên, không đụng | M2 (DB local tự chạy 3 migration này), M3 (`transactions/page.tsx`, `Sidebar.tsx`), Triển khai (nguy cơ push nhầm) | chờ |
+| Q13 | Khoản nợ cũ đã `COMPLETED` nhưng tổng trả < gốc (do lỗi cũ) hoặc không có lần trả nào | A: mở lại theo luật mới, liệt kê cho anh xem trước khi chạy | A | Migration M2, Triển khai | chờ |
+| Q14 | Chặn số dư âm khi sửa giao dịch cũ: kiểm số dư cuối hay mọi điểm trong lịch sử | A: chỉ kiểm số dư cuối; giao dịch làm ví tăng tiền luôn được phép | A | Trigger M2 | chờ |
+| Q15 | Chạy truy vấn **chỉ đọc** trên dữ liệu production để đếm các ca đặc biệt | A: cho phép ngay | Không đọc dữ liệu, chỉ đọc schema | Thiết kế migration M2 | chờ |
+| Q16 | Bộ câu mẫu kiểm độ chính xác AI chạy bằng key Gemini thật | A: cho phép, chỉ gửi câu mẫu tự viết + tên ví/danh mục của seed | Chỉ dùng Gemini mock | B1, B2 | chờ |
+| Q17 | Câu chat thật anh hay gõ, để làm bộ câu mẫu AI | Anh gửi 10-20 câu (không bắt buộc) | Agent tự viết | B1, B2 | chờ |
 
 ---
 

@@ -41,19 +41,19 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 3. **Nghiệm thu**: dùng thử và chấp nhận.
 
 ## Lệnh cơ bản
-- Cài đặt: `npm install`. Chạy app (dev): `npm run dev` rồi mở http://localhost:3000
-- Lint: `npm run lint`
-- Build: `npm run build`
-- Test (cần Docker + `npx supabase start`): `npm test` (Vitest), `npm run test:db` (pgTAP), `npm run test:e2e` (Playwright, chỉ chạy với DB local)
+- `npm install`; `npm run dev` (http://localhost:3000); `npm run lint`; `npm run build`
+- Test (cần Docker + `npx supabase start`): `npm test` (Vitest, `src/**/*.test.ts`), `npm run test:db` (pgTAP, `supabase/tests/`),
+  `npm run test:e2e` (Playwright tự chạy dev server cổng 3100 trỏ vào Supabase local, Gemini bị tắt)
+- Chạy một test: `npx vitest run <file> -t "<tên>"` · `npx supabase test db supabase/tests/<file>.sql` · `npx playwright test e2e/<file> --project=mobile`
+- **Cấm** `--linked` với `supabase test db` / `db reset` (chạm production).
+
+## Kiến trúc (chi tiết: `docs/ARCHITECTURE.md`)
+- Trang trong `src/app/(main)/` là client component, đọc Supabase trực tiếp qua `src/lib/supabase.ts` (anon key + RLS). Không dùng React Query.
+- Số dư ví do **trigger DB** tính từ `transactions` (`wallets.balance`, `wallet_balance_after`). Thiết kế đích: mọi ghi đi qua hàm DB
+  `save_transaction` / `delete_transaction` / `adjust_wallet_balance` (`supabase.rpc`). Schema: `supabase/migrations/`, seed: `supabase/seed.sql`.
+- AI: `src/app/api/chat/route.ts` gọi Gemini REST (xoay vòng key); chuẩn hóa kết quả ở `src/lib/ai/normalize-transaction.ts`.
+- `src/proxy.ts` là middleware của Next 16 (kiểm tra đăng nhập).
 
 ## Tài liệu
-- `.claude/rules/decisions-policy.md`: quy tắc hỏi và tự quyết
-- `.claude/rules/spec-workflow.md`: quy trình Intake, spec, mốc, báo cáo
-- `.claude/rules/bug-hunt.md`: quy trình tìm và sửa bug
-- `.claude/agents/reviewer.md`: agent review chỉ đọc, chạy cuối mỗi mốc
-- `docs/README.md`: mục lục toàn bộ tài liệu, đọc khi cần tìm thông tin
-- `docs/ARCHITECTURE.md`: các quyết định lớn đã chốt
-- `docs/DECISIONS.md`: nhật ký quyết định nhỏ
-- `docs/OPEN-QUESTIONS.md`: câu hỏi chưa có đáp án
-- `docs/bugs/BUG-LIST.md`: danh sách bug
-- `docs/BACKLOG.md`: việc hoãn lại và tính năng chờ làm
+- Quy tắc: `.claude/rules/` (decisions-policy, spec-workflow, bug-hunt). Reviewer: `.claude/agents/reviewer.md`.
+- `docs/README.md` (mục lục) · `docs/DECISIONS.md` · `docs/OPEN-QUESTIONS.md` · `docs/bugs/BUG-LIST.md` · `docs/BACKLOG.md`

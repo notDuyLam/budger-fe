@@ -43,7 +43,7 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
-| Code đồng bộ ngân hàng chưa commit | Người dùng trả lời "ok" để cất vào nhánh `bank-sync-wip` (đề xuất), hoặc giữ nguyên | Không chặn M2 |
+| Intake Q12-Q17 (`docs/OPEN-QUESTIONS.md`): cất code đồng bộ ngân hàng, nợ cũ COMPLETED, cách chặn âm khi sửa, đọc dữ liệu production, key Gemini thật, câu mẫu AI | Người dùng trả lời "ok" hoặc chọn phương án | M2 (Q12-Q15), B1-B2 (Q16-Q17) |
 | Lệnh bắt đầu M2 | Người dùng nhắn "tiếp" | M2 |
 
 ---
