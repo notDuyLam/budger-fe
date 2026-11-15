@@ -41,8 +41,7 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 3. **Nghiệm thu**: dùng thử và chấp nhận.
 
 ## Lệnh cơ bản
-- Cài đặt: `npm install`
-- Chạy app (dev): `npm run dev` rồi mở http://localhost:3000
+- Cài đặt: `npm install`. Chạy app (dev): `npm run dev` rồi mở http://localhost:3000
 - Lint: `npm run lint`
 - Build: `npm run build`
 - Test (cần Docker + `npx supabase start`): `npm test` (Vitest), `npm run test:db` (pgTAP), `npm run test:e2e` (Playwright, chỉ chạy với DB local)
