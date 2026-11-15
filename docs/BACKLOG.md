@@ -12,13 +12,14 @@
 | D4 | Chống trùng bằng mã giao dịch hoặc số dư trong thông báo, thay cho cách theo phút | Trung bình | Q6 = A |
 | D5 | Cảnh báo khi giao dịch đồng bộ làm ví thường âm (DB đã cho phép từ M2) | Trung bình | Q5 = A |
 | D6 | Thu thập mẫu thông báo thật; mô tả app chuyển tiếp trên điện thoại; (Đã biết 2026-11-15: edge function `notify` **chưa** deploy; 3 migration của tính năng này **chưa** chạy trên production) | | Cần anh cung cấp |
+| D7 | Lấy lại code từ nhánh `bank-sync-wip` (đổi tên 3 migration, gọi `save_transaction`). Hướng dẫn: `reference/bank-sync-wip.md` | | Q12 = A |
 
 ## Nợ kỹ thuật
 | # | Việc | Mức |
 |---|---|---|
 | K1 | Tách các page quá lớn (transactions khoảng 2.170 dòng, dashboard khoảng 1.100 dòng). Chỉ tách phần nào bị đụng tới khi đại tu | Thấp |
 | K2 | Xóa hẳn cột `repaid_by_transaction_id` sau khi cấu trúc mới chạy ổn | Thấp |
-| K3 | Dọn 63 lỗi lint có từ trước (chủ yếu là kiểu `any` trong các page lớn). Quy định tạm: không được tăng thêm lỗi, file mới phải sạch lint | Thấp |
+| K3 | Dọn 58 lỗi lint có từ trước (63 trước khi cất code đồng bộ ngân hàng) (chủ yếu là kiểu `any` trong các page lớn). Quy định tạm: không được tăng thêm lỗi, file mới phải sạch lint | Thấp |
 | K4 | Nâng Supabase CLI lên bản 3.x (hiện ghim 2.119.0, trùng bản trong `supabase/.temp`) | Thấp |
 
 ## Tính năng chờ (không khẩn cấp)

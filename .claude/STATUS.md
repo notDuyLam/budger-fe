@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-11-15**, sau khi đóng M1 (Q9).
+> Cập nhật lần cuối: **2026-11-15**, sau Intake Q12-Q17 (cất code đồng bộ ngân hàng, kiểm dữ liệu production).
 
 ---
 
@@ -18,22 +18,21 @@
 - **Spec đã duyệt:** phần "Spec" trong `docs/product/features/` các file `transactions.md`, `dashboard-wallets.md`, `debts.md`, `auth-account.md`.
 - **Kế hoạch:** `docs/history/roadmap.md`. Thứ tự: M1 → M2 → M3 → M4 → tìm bug (B1-B3) → triển khai, nghiệm thu.
 - **Nhánh git:** `overhaul`. **Không** commit hay merge vào `main` (Vercel tự deploy `main`). Không push nếu chưa được yêu cầu.
-- **Ngoài phạm vi:** tính năng **đồng bộ thông báo ngân hàng**. Code của nó đang nằm **chưa commit** trong working tree:
-  `src/app/(main)/templates|unparsed`, `src/app/actions/`, `src/app/api/unparsed/`, `src/lib/supabase-admin.ts`, `src/lib/templates.ts`,
-  `supabase/functions/`, 3 migration `supabase/migrations/2026100*`. Ngoài ra có các thay đổi chưa commit trong
-  `transactions/page.tsx`, `Sidebar.tsx`, `tsconfig.json`. **Không sửa, không commit, không xóa** những file này.
+- **Ngoài phạm vi:** tính năng **đồng bộ thông báo ngân hàng**. Code dở của nó đã được **cất ở nhánh `bank-sync-wip`** (commit `89f251d`,
+  chỉ ở local). Có gì và cách lấy lại: `docs/reference/bank-sync-wip.md`. Working tree trên `overhaul` giờ sạch
+  (còn `.claude/skills/`, `.vscode/`, `skills-lock.json` chưa track, là đồ của agent và editor, cứ để nguyên).
 
 ### Môi trường để chạy được
 - Cần **Docker Desktop đang chạy**. Sau đó chạy `npx supabase start` (DB local ở `http://127.0.0.1:54321`).
 - Các lệnh test: `npm test` (Vitest), `npm run test:db` (pgTAP), `npm run test:e2e` (Playwright). Test **chỉ** chạy trên DB local.
-- Lint đang có **63 lỗi từ trước đại tu**. Luật: không được tăng thêm, file mới phải sạch (BACKLOG K3).
+- Lint đang có **58 lỗi từ trước đại tu** (63 trước khi cất code đồng bộ ngân hàng). Luật: không được tăng thêm, file mới phải sạch (BACKLOG K3).
 - **Cấm** dùng `--linked` với `test:db` hay `db reset`, vì sẽ chạm hoặc xóa production (`docs/reference/deployment.md`).
 
 ---
 
 ## 2. Bước tiếp theo
 
-1. **Bắt đầu M2** (không phụ thuộc Q9). Người dùng sẽ nhắn "tiếp" để bắt đầu. Danh sách việc ở mục TODO M2 bên dưới.
+1. **Bắt đầu M2**. Phần lõi (cột mới, trigger, hàm DB, pgTAP) không phụ thuộc Q18-Q22; phần migration dữ liệu cũ viết theo đề xuất A của Q18, Q20. Người dùng sẽ nhắn "tiếp" để bắt đầu. Danh sách việc ở mục TODO M2 bên dưới.
    Spec cần đọc: ARCHITECTURE 2.2, `transactions.md`, `debts.md`, `dashboard-wallets.md`.
 2. (Đã xong 2026-11-15: Q9, baseline khớp production.) Project đã được link. Chỉ dùng `--linked` cho lệnh **đọc**.
 
@@ -43,7 +42,7 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
-| Intake Q12-Q17 (`docs/OPEN-QUESTIONS.md`): cất code đồng bộ ngân hàng, nợ cũ COMPLETED, cách chặn âm khi sửa, đọc dữ liệu production, key Gemini thật, câu mẫu AI | Người dùng trả lời "ok" hoặc chọn phương án | M2 (Q12-Q15), B1-B2 (Q16-Q17) |
+| Q18-Q22 (`docs/OPEN-QUESTIONS.md`): ghép khoản trả nợ cũ, 5 tài khoản trên production, dòng Opening balance, "nợ Bảo tiền bánh mì", "được bao" | Người dùng trả lời "ok" hoặc chọn phương án | Migration dữ liệu M2 (Q18, Q20), Triển khai (Q19), M3 (Q21, Q22). **Không chặn** phần lõi của M2 |
 | Lệnh bắt đầu M2 | Người dùng nhắn "tiếp" | M2 |
 
 ---
@@ -64,7 +63,7 @@
 - [ ] Trạng thái nợ tự tính: COMPLETED khi tổng trả ≥ gốc. Được trả dư; phần dư gắn vào khoản cuối
 - [ ] Hàm `save_transaction` (gồm tạo đối tác mới, chia khoản trả lần lượt từ khoản cũ nhất theo Q11 = A), `delete_transaction`, `adjust_wallet_balance`
 - [ ] Không cho tắt cờ thẻ tín dụng khi ví đang âm. Thu hồi quyền UPDATE cột `wallets.balance` của client
-- [ ] Migration chuyển dữ liệu cũ: lấy `direction` từ khoản nợ gốc; tắt trigger trong lúc chuyển; số dư **không đổi**
+- [ ] Migration chuyển dữ liệu cũ: ghép 12 cặp trả/nợ khớp tuyệt đối (Q18), lấy `direction` từ khoản nợ gốc; dòng Opening balance (Q20); tắt trigger trong lúc chuyển; số dư **không đổi**. Seed "dữ liệu kiểu cũ" mô phỏng đúng các ca trong `reference/production-data-check.md`
 - [ ] pgTAP: T1-T10, D1-D7, D6b, test điều chỉnh số dư. Chuyển test D4 (đang `todo`) thành test thường. Đổi test "HIỆN TẠI: DB chưa chặn âm"
 - [ ] Reviewer → báo cáo mốc vào changelog → commit
 
@@ -94,6 +93,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-11-15 | Intake Q12-Q17 xong. Cất code đồng bộ ngân hàng (Q12), kiểm dữ liệu production chỉ đọc (Q15), lưu câu mẫu AI (Q17). Phát sinh Q18-Q22 | (commit này), `89f251d` (nhánh `bank-sync-wip`) |
 | 2026-11-15 | Q9: dump schema production (chỉ đọc), baseline khớp. Production chưa có cột `source`, chưa có gì của đồng bộ ngân hàng. M1 đóng | (commit này) |
 | 2026-11-15 | Tạo `.claude/STATUS.md` (file theo dõi này), CLAUDE.md trỏ tới nó | `85d76ec`, `b92e901` |
 | 2026-11-15 | M1: DB local (Docker), migration baseline tạm và cột `source`, pgTAP 22 test (xác nhận lỗi D4), Vitest 9 test, Playwright 4 test có chặn production, reviewer đã chạy | `15755c8` |

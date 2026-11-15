@@ -42,6 +42,9 @@ và **Vấn đề đã biết**.
 |---|---|
 | `reference/database.md` | Bảng, cột, trigger, RLS, danh sách file SQL |
 | `reference/deployment.md` | Biến môi trường, quy trình deploy, checklist production |
+| `reference/bank-sync-wip.md` | Code đồng bộ ngân hàng đang cất ở nhánh `bank-sync-wip`: có gì, cách lấy lại |
+| `reference/production-data-check.md` | Kết quả kiểm dữ liệu production (chỉ đọc) và cách chạy lại |
+| `reference/ai-samples.md` | Bộ câu mẫu kiểm độ chính xác AI, cách chạy tiết kiệm quota |
 
 ## Lịch sử
 | File | Nội dung |

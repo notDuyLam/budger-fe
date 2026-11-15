@@ -23,3 +23,11 @@
 | 2026-11-15 | Các test ghi lại hành vi sai hiện tại được đặt tên "HIỆN TẠI (BUG-xxx)" (Vitest), hoặc đánh dấu `todo` (pgTAP) | Bộ test vẫn xanh nhưng lỗi đã biết vẫn hiện rõ, và sẽ đổi khi sửa bug |
 | 2026-11-15 | Thêm migration `20260102000000_transactions_source.sql` (cột `source`, IF NOT EXISTS) | Logic tiền ở M2 cần cột này, mà nó chỉ có trong migration đồng bộ ngân hàng chưa commit (reviewer M1). Chạy lại trên production vẫn an toàn |
 | 2026-11-15 | E2E có thêm lớp chặn mọi request tới `*.supabase.co`, và dừng nếu thiếu key local | Góp ý của reviewer M1: phòng trường hợp CLI đổi tên biến hoặc cache cũ còn giữ URL production |
+| 2026-11-15 | Cất code đồng bộ ngân hàng sang nhánh `bank-sync-wip` gồm 19 file; giữ lại `.claude/skills/`, `.vscode/`, `skills-lock.json` (đồ của agent và editor, không thuộc tính năng) | Q12 = A. Chỉ cất đúng file của tính năng |
+| 2026-11-15 | Xóa thư mục cache `.next/dev/types` sau khi cất code | Next sinh sẵn kiểu cho các trang cũ (`/templates`) nên build báo lỗi; đây là cache, không phải mã nguồn |
+| 2026-11-15 | Mốc lint mới: **58 lỗi** (trước là 63) | 5 lỗi nằm trong code đồng bộ ngân hàng đã cất đi. Luật "không tăng thêm lỗi" tính theo mốc 58 |
+| 2026-11-15 | Truy vấn production chạy qua `supabase db query --linked`, mỗi file là một câu SELECT duy nhất, chạy trên local trước. Lưu ở `supabase/checks/` | Q15 = A "CHỈ ĐỌC". Một câu SELECT thuần không thể ghi dữ liệu. Lưu lại để chạy lại trước khi triển khai |
+| 2026-11-15 | Báo cáo dữ liệu production trong repo chỉ ghi số đếm, không ghi tên đối tác, mô tả hay số tiền | Repo nằm trên GitHub, có thể công khai |
+| 2026-11-15 | Ràng buộc `amount > 0` thêm bằng `NOT VALID`: áp cho mọi dòng ghi mới hoặc sửa, không kiểm dòng cũ | Production có 1 giao dịch 0đ (do BUG-007). Cách này không phải xóa dữ liệu thật mà migration vẫn chạy được |
+| 2026-11-15 | Không cho đổi loại hoặc đối tác của một khoản nợ đã có lần trả; sửa lần trả sang nợ khác thì xử lý như xóa rồi tạo mới; chặn bấm Lưu 2 lần | Đã báo ở Intake. Giữ "chiều tiền" của các lần trả luôn khớp với nợ gốc (N2) |
+| 2026-11-15 | Bộ câu mẫu AI: lệnh riêng `test:ai`, có cache theo (prompt + câu), dừng khi gặp 429, chấm chặt trường tiền và chấm lỏng danh mục | Q16 yêu cầu tối ưu quota. Chi tiết ở `reference/ai-samples.md` |
