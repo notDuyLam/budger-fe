@@ -1,5 +1,7 @@
 # Budger — hướng dẫn cho agent (đọc đầu tiên mỗi phiên)
 
+> Đọc xong file này thì đọc ngay `.claude/STATUS.md` (đang làm gì, bước tiếp theo). Đổi trạng thái việc nào thì cập nhật file đó trong cùng commit.
+
 ## Dự án
 Budger là web app quản lý toàn bộ tiền của một cá nhân (ví, thu chi, nợ, báo cáo). AI giúp ghi chép nhanh
 bằng câu tự nhiên ("vừa mua bánh mì 20k", "nợ bạn A 100k"), và app tự đồng bộ từ thông báo ngân hàng.
