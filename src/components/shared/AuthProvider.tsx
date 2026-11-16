@@ -4,6 +4,10 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { useRouter, usePathname } from "next/navigation";
+import { safeRedirectPath } from "@/lib/auth-token";
+
+/** Đang ở /login mà đã có phiên: về trang người dùng định vào (tham số ?redirect=), mặc định Dashboard. */
+const afterLoginPath = () => safeRedirectPath(new URLSearchParams(window.location.search).get("redirect"));
 
 interface AuthContextType {
   user: User | null;
@@ -40,6 +44,8 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
           setUser(session.user);
           // Set access token cookie
           document.cookie = `sb-access-token=${session.access_token}; path=/; max-age=604800; SameSite=Lax; Secure`;
+          // M4: proxy đưa về /login khi access token hết hạn; getSession đã tự làm mới phiên nên quay lại trang cũ luôn.
+          if (pathnameRef.current === "/login") router.replace(afterLoginPath());
         } else {
           setUser(null);
           // Clear cookie
@@ -67,7 +73,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         // Only redirect on explicit SIGNED_IN (not INITIAL_SESSION to avoid loop)
         if (event === "SIGNED_IN") {
           if (pathnameRef.current === "/login" || pathnameRef.current === "/") {
-            router.push("/dashboard");
+            router.push(pathnameRef.current === "/login" ? afterLoginPath() : "/dashboard");
           }
         }
       } else if (event === "SIGNED_OUT") {

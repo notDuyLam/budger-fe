@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireUser } from "@/lib/server-auth";
 
 let currentKeyIndex = 0;
 
 export async function POST(request: NextRequest) {
+  const denied = await requireUser(request); // M4: chỉ người đã đăng nhập mới tốn quota Gemini
+  if (denied) return denied;
   try {
     const { categoryName } = await request.json();
 

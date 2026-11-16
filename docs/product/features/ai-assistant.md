@@ -2,7 +2,7 @@
 
 Màn hình: `/transactions`, tab **AI Assistant**. Code: `src/app/(main)/transactions/page.tsx`, `src/app/api/chat/route.ts`
 
-## Hiện trạng (đọc từ code ngày 2026-11-14)
+## Hiện trạng (cập nhật sau M3, ngày 2026-11-16)
 
 ### Luồng
 1. Người dùng gõ câu tự nhiên, ví dụ "Nay đi siêu thị tiêu bằng thẻ tín dụng hết 500k".
@@ -12,7 +12,9 @@ Màn hình: `/transactions`, tab **AI Assistant**. Code: `src/app/(main)/transac
 4. Server kiểm tra lại và chuẩn hóa kết quả (tên ví, danh mục, đối tác phải khớp danh sách), rồi trả về client.
 5. Client hiện **thẻ xác nhận** gồm loại, số tiền, ví (và ví đích), danh mục, đối tác, ngày hẹn trả, ghi chú.
    Có 2 nút **Lưu** và **Hủy**.
-6. Bấm Lưu thì client tự insert giao dịch (giống ghi tay). **AI không bao giờ tự ghi vào DB.**
+6. Bấm Lưu thì client gọi hàm DB `save_transaction` (giống ghi tay; ca trả hộ gửi 2 dòng trong một lần lưu). **AI không bao giờ tự ghi vào DB.**
+   Thẻ trả nợ hiện khoản được chọn và cách chia trước khi lưu; không có khoản nợ phù hợp thì báo lỗi trên thẻ và khóa nút Save.
+   Ca trả hộ (Q21) hiện thêm dòng "Borrowed X from Y (they paid)", có nút × để bỏ.
    Bấm Hủy thì người dùng chat tiếp để sửa.
 
 ### Quy tắc bóc tách (trong prompt)
@@ -24,6 +26,9 @@ Màn hình: `/transactions`, tab **AI Assistant**. Code: `src/app/(main)/transac
 - `partner`: chỉ với giao dịch nợ. Đối tác chưa tồn tại thì app hỏi "Do you want to create a new debt contact…?" trước khi lưu.
 - `note`: **chỉ điền khi câu có thêm ngữ cảnh** (ví dụ "ăn trưa với nhóm"). Không có thì để trống, tuyệt đối không tự bịa.
 - `due_date`: chỉ với cho vay/đi vay. AI quy đổi cách nói tương đối ("cuối tuần sau") ra ngày YYYY-MM-DD.
+- `repayment_direction` (với trả nợ): `THEY_PAY_ME` / `I_PAY_THEM` / null, dùng để chọn đúng chiều khoản nợ (D8).
+- `paid_on_behalf` (Q21): "nợ Bảo 30k tiền bánh mì" là EXPENSE có đối tác + cờ này, app lưu thành EXPENSE + DEBT_BORROWED.
+- Được bao (Q22): "ăn tối 200k, được bao 100k bởi Thư" là một EXPENSE bằng số tiền mình thật sự trả (100k), ghi chú ai bao.
 - Giao dịch nợ mới mặc định `PENDING`.
 - Lỗi (số dư âm, trùng đối tác…) hiện bằng **toast**, không dùng `console.error` hay `alert`.
 
@@ -58,4 +63,4 @@ _Chưa có spec riêng (không nằm trong đại tu). Phần AI đổi trong đ
 - `due_date` tính "hôm nay" theo giờ UTC. Chat trước 7h sáng giờ Việt Nam thì ngày quy đổi có thể lệch 1 ngày.
 - `/api/chat` không kiểm tra đăng nhập. Xem OPEN-QUESTIONS Q2.
 - Mỗi câu chat chỉ tạo **một** giao dịch. Câu "ăn sáng 30k, cà phê 25k" chưa được xử lý thành 2 giao dịch (cần xác nhận khi viết spec).
-- Chưa có bộ test đo độ chính xác của AI.
+- Chưa có bộ test đo độ chính xác của AI với key thật (kế hoạch ở `docs/reference/ai-samples.md`, làm ở B1). E2E đã có test với Gemini mock (D8, Q21).

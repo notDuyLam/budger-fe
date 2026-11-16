@@ -3,13 +3,15 @@
 Màn hình: `/login`, menu tài khoản trên Header. Code: `src/app/login/page.tsx`, `src/components/shared/AuthProvider.tsx`,
 `src/components/shared/Header.tsx`, `src/proxy.ts`
 
-## Hiện trạng (đọc từ code ngày 2026-11-14)
+## Hiện trạng (cập nhật sau M4, ngày 2026-11-16)
 - Đăng ký và đăng nhập bằng email + mật khẩu (Supabase Auth).
 - Đăng ký xong thì trigger DB tự tạo 1 ví mặc định và các danh mục mặc định.
 - `AuthProvider` lắng nghe trạng thái đăng nhập và ghi access token vào cookie `sb-access-token` (hạn 7 ngày).
   Chỉ chuyển trang khi thật sự đăng nhập hoặc đăng xuất. Không chuyển trang khi refresh token, để sửa lỗi "đổi tab trình duyệt
   là bị đá về Dashboard".
-- `proxy.ts`: chưa đăng nhập mà vào route được bảo vệ thì chuyển về `/login?redirect=…`. Đã đăng nhập mà vào `/login` thì chuyển về `/dashboard`.
+- `proxy.ts` bảo vệ mọi route trừ `/`, `/login`, `/api/*`, file tĩnh. Token thiếu hoặc hết hạn (đọc `exp` của JWT) thì về `/login?redirect=…`.
+  Ở `/login` mà phiên còn làm mới được thì tự quay về trang cũ. Tham số `redirect` chỉ nhận đường dẫn nội bộ.
+- `/api/chat`, `/api/suggest-icon` xác thực bằng `getUser(token)`, trả 401 khi thiếu/sai token. Client gửi `Authorization: Bearer` (hàm `authHeaders()`).
 - **Không có màn tài khoản riêng.** Thông tin tài khoản và nút đăng xuất nằm trong dropdown trên Header.
 - Giao diện có Light/Dark mode, lưu lựa chọn trong `localStorage`. Font: Plus Jakarta Sans và Lexend. Giao diện bằng tiếng Anh.
 
@@ -42,6 +44,6 @@ A1 gọi `/api/chat` không có token thì nhận 401 · A2 token giả hoặc h
 A4 đã đăng nhập thì mọi page và AI chạy như cũ · A5 đổi tab trình duyệt 5 phút rồi quay lại thì vẫn ở trang cũ.
 
 ## Vấn đề đã biết
-- `proxy.ts` chỉ kiểm tra cookie **có tồn tại** (không xác thực token), và bỏ sót `/categories`, `/templates`, `/unparsed`. Xem OPEN-QUESTIONS Q2.
-  Dữ liệu vẫn được RLS bảo vệ, nhưng các route dùng service role thì không.
+- ~~Proxy chỉ kiểm cookie có tồn tại, bỏ sót route~~: đã sửa ở M4. Phần của đồng bộ ngân hàng (`/api/unparsed`, templates) vẫn hoãn theo tính năng đó.
+- Test A1-A5 (`e2e/auth.spec.ts`) đã viết nhưng chưa chạy; đang chờ kiểm thủ công T7-T8.
 - Lỗi "đổi tab trình duyệt là bị reset về Dashboard" đã được báo ở cả 3 vòng test. Cần xác nhận lại là đã hết hẳn.

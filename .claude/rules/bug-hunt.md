@@ -3,7 +3,8 @@
 Cách ghi bug: `docs/bugs/README.md`. Commit theo luật trong `CLAUDE.md`.
 
 ## Nguyên tắc chung
-- **Không bao giờ test trên dữ liệu production.** Chỉ test trên Supabase local (Docker) với dữ liệu seed.
+- **Không bao giờ test trên dữ liệu production.**
+- **Cấm chạy test cần Docker** (`test:db`, `test:e2e`, `supabase start`) từ 2026-11-16: làm máy hết RAM. Agent chỉ chạy `npm test`, `npm run lint`, `npm run build`. Cần kiểm DB/giao diện thì viết kịch bản test thủ công và nhờ người dùng chạy. Kịch bản thủ công ghi vào `docs/bugs/test-sessions.md`, kết quả do người dùng báo lại.
 - Ưu tiên test **tự động**, chạy lại được:
   - DB (trigger, hàm, RLS): pgTAP, chạy bằng `npm run test:db`.
   - Logic TypeScript: Vitest, chạy bằng `npm test`.

@@ -29,6 +29,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
 import Portal from "@/components/shared/Portal";
 import { MoneyInput } from "@/components/ui/money-input";
+import { createWallet, adjustWalletBalance, saveTransactions, describeMoneyError, isReportable, txWalletEffect } from "@/lib/money";
 import { Select } from "@/components/ui/select";
 import { z } from "zod";
 import { customToast } from "@/components/ui/custom-toast";
@@ -88,6 +89,8 @@ export default function Dashboard() {
   // Form values & Validation Errors
   const [walletName, setWalletName] = useState("");
   const [startingBalance, setStartingBalance] = useState("");
+  // Ghi chú cho dòng điều chỉnh khi sửa số dư (spec dashboard-wallets.md, không bắt buộc)
+  const [adjustNote, setAdjustNote] = useState("");
   const [isCreditCard, setIsCreditCard] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
   const [isBalanceMasked, setIsBalanceMasked] = useState(false);
@@ -152,9 +155,11 @@ export default function Dashboard() {
       let expenseSum = 0;
       (monthTxs || []).forEach((t) => {
         const amt = Number(t.amount);
+        // Báo cáo thu chi chỉ tính INCOME và EXPENSE (spec transactions.md); không tính nợ, chuyển ví, điều chỉnh.
+        if (!isReportable(t.type)) return;
         if (t.type === "INCOME") {
           incomeSum += amt;
-        } else if (t.type === "EXPENSE" || t.type === "DEBT_LENT" || t.type === "TRANSFER") {
+        } else {
           expenseSum += amt;
         }
       });
@@ -222,7 +227,7 @@ export default function Dashboard() {
     e.preventDefault();
     if (!user) return;
 
-    const balanceVal = startingBalance ? parseFloat(startingBalance) : 0;
+    const balanceVal = startingBalance && startingBalance !== "-" ? parseInt(startingBalance, 10) : 0;
 
     // Validation Schema
     const validationSchema = z.object({
@@ -245,19 +250,16 @@ export default function Dashboard() {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase
-        .from("wallets")
-        .insert({
-          user_id: user.id,
-          name: walletName.trim(),
-          balance: isCreditCard ? 0 : balanceVal,
-          is_credit_card: isCreditCard,
-          is_hidden: isHidden,
-          color: selectedColor,
-          icon: selectedIcon
-        });
-
-      if (error) throw error;
+      // Ví mới có số dư 0 kèm một dòng "Initial balance" nếu có số dư ban đầu (create_wallet, cùng một transaction).
+      await createWallet(supabase, {
+        name: walletName.trim(),
+        initialBalance: isCreditCard ? 0 : balanceVal,
+        isCreditCard,
+        isHidden,
+        isBalanceMasked,
+        color: selectedColor,
+        icon: selectedIcon,
+      });
 
       setIsAddWalletOpen(false);
       setWalletName("");
@@ -269,9 +271,9 @@ export default function Dashboard() {
       setSelectedIcon("Wallet");
       fetchDashboardData();
       customToast.success("Wallet created successfully!");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error adding wallet:", error);
-      customToast.error(error.message || "Failed to add wallet");
+      customToast.error(describeMoneyError(error));
     } finally {
       setSubmitting(false);
     }
@@ -282,14 +284,15 @@ export default function Dashboard() {
     e.preventDefault();
     if (!editingWallet || !user) return;
 
-    const balanceVal = startingBalance ? parseFloat(startingBalance) : 0;
+    const balanceVal = startingBalance && startingBalance !== "-" ? parseInt(startingBalance, 10) : 0;
 
     // Validation Schema
     const validationSchema = z.object({
       name: z.string().min(1, "Wallet name is required").max(50, "Wallet name must be under 50 characters"),
       balance: isCreditCard
         ? z.coerce.number()
-        : z.coerce.number().min(0, "Balance must be non-negative for standard wallets")
+        // Ví thường đang âm (dữ liệu cũ, đồng bộ ngân hàng) vẫn sửa tên / điều chỉnh tăng được (Q14, reviewer M3 #2).
+        : z.coerce.number().min(Math.min(0, Number(editingWallet.balance)), "Balance must be non-negative for standard wallets")
     });
 
     const check = validationSchema.safeParse({ name: walletName.trim(), balance: balanceVal });
@@ -305,20 +308,36 @@ export default function Dashboard() {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase
-        .from("wallets")
-        .update({
-          name: walletName.trim(),
-          balance: balanceVal,
-          is_credit_card: isCreditCard,
-          is_hidden: isHidden,
-          is_balance_masked: isBalanceMasked,
-          color: selectedColor,
-          icon: selectedIcon
-        })
-        .eq("id", editingWallet.id);
-
-      if (error) throw error;
+      // Số dư đổi thì ghi một dòng ADJUSTMENT cho phần chênh lệch (Q3).
+      const adjust = async () => {
+        if (balanceVal !== Number(editingWallet.balance)) {
+          await adjustWalletBalance(supabase, editingWallet.id, balanceVal, adjustNote.trim() || null);
+        }
+      };
+      const updateMeta = async () => {
+        const { error } = await supabase
+          .from("wallets")
+          .update({
+            name: walletName.trim(),
+            is_credit_card: isCreditCard,
+            is_hidden: isHidden,
+            is_balance_masked: isBalanceMasked,
+            color: selectedColor,
+            icon: selectedIcon
+          })
+          .eq("id", editingWallet.id);
+        if (error) throw error;
+      };
+      // shortcut: 2 lệnh rời (BUG-016), gộp thành một hàm DB khi người dùng duyệt.
+      // Bật cờ thẻ tín dụng thì đổi cờ trước để số dư âm hợp lệ; còn lại điều chỉnh trước để "đưa về ≥ 0 rồi tắt cờ" chạy được.
+      if (isCreditCard && !editingWallet.is_credit_card) {
+        await updateMeta();
+        await adjust();
+      } else {
+        await adjust();
+        await updateMeta();
+      }
+      setAdjustNote("");
 
       setEditingWallet(null);
       setWalletName("");
@@ -330,9 +349,10 @@ export default function Dashboard() {
       setSelectedIcon("Wallet");
       fetchDashboardData();
       customToast.success("Wallet updated successfully!");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error updating wallet:", error);
-      customToast.error(error.message || "Failed to update wallet");
+      customToast.error(describeMoneyError(error));
+      fetchDashboardData();
     } finally {
       setSubmitting(false);
     }
@@ -352,9 +372,9 @@ export default function Dashboard() {
           if (error) throw error;
           fetchDashboardData();
           customToast.success("Wallet deleted successfully!");
-        } catch (error: any) {
+        } catch (error) {
           console.error("Error deleting wallet:", error);
-          customToast.error(error.message || "Failed to delete wallet");
+          customToast.error(describeMoneyError(error));
         }
       },
       { confirmLabel: "Delete", variant: "danger" }
@@ -366,114 +386,27 @@ export default function Dashboard() {
     if (!user) return;
     setSeeding(true);
     try {
-      // 1. Create Wallets
-      const walletsToCreate = [
-        { name: "Techcombank", balance: 0.00, user_id: user.id, is_credit_card: false, color: "from-blue-500 to-indigo-600", icon: "CreditCard" },
-        { name: "MoMo Wallet", balance: 0.00, user_id: user.id, is_credit_card: false, color: "from-pink-500 to-rose-600", icon: "Smartphone" },
-        { name: "Credit Card", balance: 0.00, user_id: user.id, is_credit_card: true, color: "from-slate-700 to-slate-900", icon: "CreditCard" }
-      ];
+      // Ví demo tạo qua create_wallet (số dư ban đầu = dòng "Initial balance"), chi tiêu demo qua save_transaction.
+      const tcbWalletId = await createWallet(supabase, { name: "Techcombank", initialBalance: 15200000, color: "from-blue-500 to-indigo-600", icon: "CreditCard" });
+      const momoWalletId = await createWallet(supabase, { name: "MoMo Wallet", initialBalance: 3800000, color: "from-pink-500 to-rose-600", icon: "Smartphone" });
+      const creditWalletId = await createWallet(supabase, { name: "Credit Card", isCreditCard: true, color: "from-slate-700 to-slate-900", icon: "CreditCard" });
+      void tcbWalletId;
 
-      const { data: createdWallets, error: walletErr } = await supabase
-        .from("wallets")
-        .insert(walletsToCreate)
-        .select();
-
-      if (walletErr) throw walletErr;
-
-      // Find "Ví tiền mặt" (Default wallet)
-      const cashWallet = wallets.find(w => w.name === "Ví tiền mặt");
-      const cashWalletId = cashWallet?.id;
-
-      const tcbWalletId = createdWallets.find(w => w.name === "Techcombank")?.id;
-      const momoWalletId = createdWallets.find(w => w.name === "MoMo Wallet")?.id;
-      const creditWalletId = createdWallets.find(w => w.name === "Credit Card")?.id;
-
-      // 2. Fetch User Categories
-      const { data: categories } = await supabase
-        .from("categories")
-        .select("*");
-
-      const getCatId = (nameKeyword: string, type: "INCOME" | "EXPENSE") => {
-        return categories?.find(c => c.name.toLowerCase().includes(nameKeyword.toLowerCase()) && c.type === type)?.id;
-      };
-
-      const incomeCatId = getCatId("Lương", "INCOME") || getCatId("Khác", "INCOME");
+      const { data: categories } = await supabase.from("categories").select("*");
+      const getCatId = (nameKeyword: string, type: "INCOME" | "EXPENSE") =>
+        categories?.find(c => c.name.toLowerCase().includes(nameKeyword.toLowerCase()) && c.type === type)?.id || null;
       const diningCatId = getCatId("Ăn uống", "EXPENSE") || getCatId("Khác", "EXPENSE");
       const shoppingCatId = getCatId("Mua sắm", "EXPENSE") || getCatId("Khác", "EXPENSE");
 
-      // 3. Create Transactions
-      const txsToCreate = [];
-
-      // Start Balance Entries
-      if (tcbWalletId) {
-        txsToCreate.push({
-          user_id: user.id,
-          wallet_id: tcbWalletId,
-          amount: 15200000,
-          type: "INCOME",
-          category_id: incomeCatId,
-          description: "Techcombank Starting Balance",
-          status: "COMPLETED"
-        });
-      }
-      if (cashWalletId) {
-        txsToCreate.push({
-          user_id: user.id,
-          wallet_id: cashWalletId,
-          amount: 1500000,
-          type: "INCOME",
-          category_id: incomeCatId,
-          description: "Cash Starting Balance",
-          status: "COMPLETED"
-        });
-      }
-      if (momoWalletId) {
-        txsToCreate.push({
-          user_id: user.id,
-          wallet_id: momoWalletId,
-          amount: 3800000,
-          type: "INCOME",
-          category_id: incomeCatId,
-          description: "MoMo Starting Balance",
-          status: "COMPLETED"
-        });
-      }
-
-      // Demo Expenses
-      if (momoWalletId) {
-        txsToCreate.push({
-          user_id: user.id,
-          wallet_id: momoWalletId,
-          amount: 55000,
-          type: "EXPENSE",
-          category_id: diningCatId,
-          description: "Highlands Coffee",
-          note: "Meeting with client Nam",
-          status: "COMPLETED"
-        });
-      }
-      if (creditWalletId) {
-        txsToCreate.push({
-          user_id: user.id,
-          wallet_id: creditWalletId,
-          amount: 450000,
-          type: "EXPENSE",
-          category_id: shoppingCatId,
-          description: "Uniqlo Clothing Shop",
-          note: "Summer t-shirts and jeans",
-          status: "COMPLETED"
-        });
-      }
-
-      const { error: txsErr } = await supabase
-        .from("transactions")
-        .insert(txsToCreate);
-
-      if (txsErr) throw txsErr;
+      await saveTransactions(supabase, [
+        { type: "EXPENSE", amount: 55000, wallet_id: momoWalletId, category_id: diningCatId, description: "Highlands Coffee", note: "Meeting with client Nam" },
+        { type: "EXPENSE", amount: 450000, wallet_id: creditWalletId, category_id: shoppingCatId, description: "Uniqlo Clothing Shop", note: "Summer t-shirts and jeans" },
+      ]);
 
       fetchDashboardData();
     } catch (err) {
       console.error("Error seeding data:", err);
+      customToast.error(describeMoneyError(err));
     } finally {
       setSeeding(false);
     }
@@ -537,6 +470,7 @@ export default function Dashboard() {
                   return (
                     <div
                       key={wallet.id}
+                      data-testid={`wallet-card-${wallet.name}`}
                       onClick={() => {
                         setEditingWallet(wallet);
                         setWalletName(wallet.name);
@@ -641,7 +575,7 @@ export default function Dashboard() {
                   recentTransactions.map((tx) => {
                     const TxIcon = getTxIcon(tx.category_name || "");
                     const amountVal = Number(tx.amount);
-                    const isExpense = tx.type === "EXPENSE" || tx.type === "DEBT_LENT" || tx.type === "TRANSFER";
+                    const isExpense = txWalletEffect(tx) < 0;
 
                     return (
                       <div
@@ -963,12 +897,27 @@ export default function Dashboard() {
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Current Balance (VND)</label>
                   <MoneyInput
+                    id="edit-wallet-balance"
                     value={startingBalance}
                     onChange={(raw) => setStartingBalance(raw)}
                     placeholder="e.g. 1.000.000"
-                    allowNegative={isCreditCard}
+                    allowNegative={isCreditCard || Number(editingWallet?.balance) < 0}
                   />
                   {errors.balance && <span className="text-[10px] text-rose-500 block mt-0.5">{errors.balance}</span>}
+                  {editingWallet && startingBalance !== "" && startingBalance !== "-" && parseInt(startingBalance, 10) !== Number(editingWallet.balance) && (
+                    <div className="pt-1 space-y-1">
+                      <span className="text-[9px] text-muted-foreground block">
+                        This will record a balance adjustment of {(parseInt(startingBalance, 10) - Number(editingWallet.balance)).toLocaleString("en-US")} VND in your history.
+                      </span>
+                      <input
+                        type="text"
+                        value={adjustNote}
+                        onChange={(e) => setAdjustNote(e.target.value)}
+                        placeholder="Adjustment note (optional), e.g. forgot to log salary"
+                        className="w-full bg-background border border-border rounded-xl py-2 px-3 text-xs text-foreground focus:outline-none focus:border-emerald-500/40"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Icon Select */}
@@ -1040,9 +989,9 @@ export default function Dashboard() {
                               setEditingWallet(null);
                               fetchDashboardData();
                               customToast.success("Wallet deleted successfully!");
-                            } catch (error: any) {
+                            } catch (error) {
                               console.error("Error deleting wallet:", error);
-                              customToast.error(error.message || "Failed to delete wallet");
+                              customToast.error(describeMoneyError(error));
                             } finally {
                               setSubmitting(false);
                             }
@@ -1070,6 +1019,7 @@ export default function Dashboard() {
                   <button
                     type="submit"
                     disabled={submitting}
+                    data-testid="wallet-save"
                     className="flex-1 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}

@@ -42,13 +42,26 @@ import {
   CreditCard,
   ArrowLeftRight
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { authHeaders, supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
 import Portal from "@/components/shared/Portal";
 import { Select } from "@/components/ui/select";
 import { MoneyInput } from "@/components/ui/money-input";
 import { z } from "zod";
 import { customToast } from "@/components/ui/custom-toast";
+import {
+  saveTransactions,
+  deleteTransaction,
+  planRepayment,
+  describeMoneyError,
+  txWalletEffect,
+  openDebts,
+  pickOldestOpenDebt,
+  paidOnBehalfRows,
+  parseVndInput,
+  type SaveRow,
+  type RepaymentDirection,
+} from "@/lib/money";
 
 interface Wallet {
   id: string;
@@ -84,6 +97,8 @@ interface Transaction {
   status?: string;
   due_date?: string | null;
   repaid_by_transaction_id?: string | null;
+  repays_transaction_id?: string | null;
+  direction?: number | null;
   dateStr?: string;
   wallet_balance_after?: number | null;
   to_wallet_balance_after?: number | null;
@@ -105,6 +120,13 @@ interface Message {
     note?: string;
     partner?: string;
     due_date?: string | null;
+    /** Trả nợ: đối tác trả mình (THEY_PAY_ME) hay mình trả đối tác (I_PAY_THEM). */
+    repayment_direction?: RepaymentDirection | null;
+    /** Q21: người khác trả hộ → lưu thêm dòng đi vay. */
+    paid_on_behalf?: boolean;
+    /** Trả nợ: cách chia đã xem trước khi tạo thẻ (DB vẫn tự chia lại khi lưu). */
+    repayment_plan?: { debt_id: string; amount: number; label: string }[];
+    repayment_error?: string | null;
     status: "pending" | "saved" | "cancelled";
   };
 }
@@ -122,7 +144,8 @@ const transactionSchema = z.object({
   partnerId: z.string().optional(),
   newPartnerName: z.string().optional(),
   dueDate: z.string().optional(),
-  note: z.string().optional()
+  note: z.string().optional(),
+  repayDebtId: z.string().optional()
 }).superRefine((data, ctx) => {
   const isTransfer = data.type === "TRANSFER";
   const isDebt = data.type === "DEBT_LENT" || data.type === "DEBT_BORROWED";
@@ -160,7 +183,15 @@ const transactionSchema = z.object({
     });
   }
 
-  if ((isDebt || isRepayment) && data.partnerId === "NEW" && (!data.newPartnerName || !data.newPartnerName.trim())) {
+  if (isRepayment && !data.repayDebtId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["repayDebtId"],
+      message: "Choose which debt this repayment is for"
+    });
+  }
+
+  if (isDebt && data.partnerId === "NEW" && (!data.newPartnerName || !data.newPartnerName.trim())) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["newPartnerName"],
@@ -246,11 +277,14 @@ function TransactionsContent() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Hỏi lại trước khi tạo đối tác mới từ tên do AI đoán. Đối tác được tạo CÙNG LÚC với giao dịch (save_transaction).
   const [partnerConfirmData, setPartnerConfirmData] = useState<{
     partnerName: string;
-    onConfirm: (createdPartnerId: string) => Promise<void>;
+    onConfirm: () => Promise<void>;
     onCancel: () => void;
   } | null>(null);
+  // Xem trước cách chia một lần trả (Q11), lấy từ hàm DB plan_repayment
+  const [repayPreview, setRepayPreview] = useState<{ debt_id: string; amount: number }[] | null>(null);
 
   const { register, handleSubmit, setValue, watch, trigger, reset, setError, formState: { errors: formErrors } } = useForm({
     resolver: zodResolver(transactionSchema),
@@ -264,7 +298,8 @@ function TransactionsContent() {
       partnerId: "",
       newPartnerName: "",
       dueDate: "",
-      note: ""
+      note: "",
+      repayDebtId: ""
     }
   });
 
@@ -278,6 +313,7 @@ function TransactionsContent() {
   const formDescription = watch("description") || "";
   const formAmount = watch("amount") || "";
   const formNote = watch("note") || "";
+  const formRepayDebtId = watch("repayDebtId") || "";
 
   const isDebt = formType === "DEBT_LENT" || formType === "DEBT_BORROWED";
   const isRepayment = formType === "DEBT_REPAYMENT";
@@ -411,7 +447,9 @@ function TransactionsContent() {
         ...tx,
         wallet_name: activeWallets.find(w => w.id === tx.wallet_id)?.name || "Unknown Wallet",
         to_wallet_name: tx.to_wallet_id ? (activeWallets.find(w => w.id === tx.to_wallet_id)?.name || "Unknown Wallet") : undefined,
-        category_name: tx.type === "TRANSFER" 
+        category_name: tx.type === "ADJUSTMENT"
+          ? "Balance adjustment"
+          : tx.type === "TRANSFER"
           ? `Transfer to: ${activeWallets.find(w => w.id === tx.to_wallet_id)?.name || "Unknown"}`
           : (tx.categories?.name || (tx.debt_partners?.name ? `Contact: ${tx.debt_partner_name || tx.debt_partners.name}` : "Uncategorized")),
         dateStr: getGroupDateStr(tx.created_at)
@@ -468,12 +506,22 @@ function TransactionsContent() {
       partnerId: debtPartners[0]?.id || "",
       newPartnerName: "",
       dueDate: "",
-      note: ""
+      note: "",
+      repayDebtId: ""
     });
     setIsFormOpen(true);
   };
 
   const openEditForm = (tx: Transaction) => {
+    // Dòng điều chỉnh số dư không sửa bằng form giao dịch: sửa số dư ở thẻ ví, hoặc xóa dòng này.
+    if (tx.type === "ADJUSTMENT") {
+      customToast.confirm(
+        "Balance adjustments are changed from the wallet card on the Dashboard. Delete this adjustment instead?",
+        async () => { await runDelete(tx.id); },
+        { confirmLabel: "Delete", variant: "danger" }
+      );
+      return;
+    }
     setEditingTx(tx);
     reset({
       description: tx.description,
@@ -485,193 +533,141 @@ function TransactionsContent() {
       note: tx.note || "",
       dueDate: tx.due_date ? tx.due_date.split("T")[0] : "",
       partnerId: tx.debt_partner_id || "",
-      newPartnerName: ""
+      newPartnerName: "",
+      repayDebtId: tx.repays_transaction_id || ""
     });
     setIsFormOpen(true);
   };
 
+  // Lưu form qua hàm DB save_transaction: kiểm tra số dư âm, tạo đối tác mới, gắn khoản trả vào nợ gốc đều làm ở DB
+  // trong cùng một transaction (N3). Không còn kiểm tra số dư ở client.
   const handleSaveForm = handleSubmit(async (data) => {
-    if (!user) return;
+    if (!user || submitting) return;
 
     const isDebt = data.type === "DEBT_LENT" || data.type === "DEBT_BORROWED";
     const isRepayment = data.type === "DEBT_REPAYMENT";
     const isTransfer = data.type === "TRANSFER";
-    const amt = parseFloat(data.amount.replace(/\./g, ''));
-
-    // --- Standard Wallet Negative Balance Prevention ---
-    const wallet = wallets.find(w => w.id === data.walletId);
-    if (wallet && !wallet.is_credit_card) {
-      let isRepaymentLent = false;
-      if (isRepayment && data.partnerId) {
-        const pendingDebt = transactions.find(t => 
-          t.debt_partner_id === data.partnerId && 
-          t.status === "PENDING" && 
-          (t.type === "DEBT_LENT" || t.type === "DEBT_BORROWED")
-        );
-        isRepaymentLent = pendingDebt ? pendingDebt.type === "DEBT_LENT" : false;
-      }
-      
-      let delta = 0;
-      if (data.type === "EXPENSE" || data.type === "DEBT_LENT" || data.type === "TRANSFER") {
-        delta = -amt;
-      } else if (data.type === "INCOME" || data.type === "DEBT_BORROWED") {
-        delta = amt;
-      } else if (data.type === "DEBT_REPAYMENT") {
-        delta = isRepaymentLent ? amt : -amt;
-      }
-
-      let oldDelta = 0;
-      if (editingTx) {
-        let isOldRepaymentLent = false;
-        if (editingTx.type === "DEBT_REPAYMENT" && editingTx.debt_partner_id) {
-          const originalDebt = transactions.find(t => t.repaid_by_transaction_id === editingTx.id);
-          isOldRepaymentLent = originalDebt ? originalDebt.type === "DEBT_LENT" : false;
-        }
-        
-        if (editingTx.type === "EXPENSE" || editingTx.type === "DEBT_LENT" || editingTx.type === "TRANSFER") {
-          oldDelta = -editingTx.amount;
-        } else if (editingTx.type === "INCOME" || editingTx.type === "DEBT_BORROWED") {
-          oldDelta = editingTx.amount;
-        } else if (editingTx.type === "DEBT_REPAYMENT") {
-          oldDelta = isOldRepaymentLent ? editingTx.amount : -editingTx.amount;
-        }
-      }
-
-      if (wallet.balance - oldDelta + delta < 0) {
-        setError("amount", { message: `Transaction blocked! Standard wallet balance cannot drop below 0. Potential balance: ${(wallet.balance - oldDelta + delta).toLocaleString()} VND.` });
-        return;
-      }
+    const amt = parseVndInput(data.amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setError("amount", { message: "Amount must be a whole number greater than 0" });
+      return;
     }
 
-    setSubmitting(true);
-    
-    const saveTransactionData = async (partnerId: string | null) => {
-      try {
-        const status = isDebt ? "PENDING" : "COMPLETED";
-        const txData = {
-          description: data.description.trim(),
-          amount: amt,
-          type: data.type,
-          wallet_id: data.walletId,
-          to_wallet_id: isTransfer ? data.toWalletId : null,
-          category_id: (!isDebt && !isRepayment && !isTransfer) ? (data.categoryId || null) : null,
-          debt_partner_id: partnerId || null,
-          note: data.note?.trim() || null,
-          due_date: (isDebt && data.dueDate) ? new Date(data.dueDate).toISOString() : null,
-          user_id: user.id,
-          status: status
-        };
-
-        if (editingTx) {
-          const { error } = await supabase
-            .from("transactions")
-            .update(txData)
-            .eq("id", editingTx.id);
-
-          if (error) throw error;
-        } else {
-          const { data: newTx, error: insertErr } = await supabase
-            .from("transactions")
-            .insert(txData)
-            .select()
-            .single();
-
-          if (insertErr) throw insertErr;
-
-          // Repayment Sync
-          if (isRepayment && partnerId && newTx) {
-            const { data: originalDebt } = await supabase
-              .from("transactions")
-              .select("id")
-              .eq("debt_partner_id", partnerId)
-              .eq("status", "PENDING")
-              .in("type", ["DEBT_BORROWED", "DEBT_LENT"])
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
-
-            if (originalDebt) {
-              await supabase
-                .from("transactions")
-                .update({ 
-                  status: "COMPLETED",
-                  repaid_by_transaction_id: newTx.id
-                })
-                .eq("id", originalDebt.id);
-            }
-          }
-        }
-
-        setIsFormOpen(false);
-        fetchTransactions();
-
-        // Refetch partners
-        const { data: partnersData } = await supabase
-          .from("debt_partners")
-          .select("id, name")
-          .order("name", { ascending: true });
-        setDebtPartners(partnersData || []);
-      } catch (err: any) {
-        console.error("Error saving transaction:", err);
-        customToast.error("Failed to save transaction: " + err.message);
-      } finally {
-        setSubmitting(false);
-      }
+    const isNewPartner = isDebt && data.partnerId === "NEW";
+    const row: SaveRow = {
+      ...(editingTx ? { id: editingTx.id } : {}),
+      type: data.type as SaveRow["type"],
+      amount: amt,
+      wallet_id: data.walletId,
+      to_wallet_id: isTransfer ? data.toWalletId || null : null,
+      category_id: (!isDebt && !isRepayment && !isTransfer) ? (data.categoryId || null) : null,
+      debt_partner_id: (isDebt && !isNewPartner) ? (data.partnerId || null) : null,
+      new_partner_name: isNewPartner ? (data.newPartnerName?.trim() || null) : null,
+      repays_transaction_id: isRepayment ? (data.repayDebtId || null) : null,
+      split: isRepayment && !editingTx,
+      due_date: (isDebt && data.dueDate) ? new Date(data.dueDate).toISOString() : null,
+      description: data.description.trim(),
+      note: data.note?.trim() || null,
     };
 
-    if ((isDebt || isRepayment) && data.partnerId === "NEW") {
-      const matched = debtPartners.find(p => p.name.toLowerCase() === data.newPartnerName?.trim().toLowerCase());
-      if (matched) {
-        saveTransactionData(matched.id);
-      } else {
-        setPartnerConfirmData({
-          partnerName: data.newPartnerName?.trim() || "",
-          onConfirm: async (createdPartnerId: string) => {
-            await saveTransactionData(createdPartnerId);
-            setPartnerConfirmData(null);
-          },
-          onCancel: () => {
-            setSubmitting(false);
-            setPartnerConfirmData(null);
-          }
-        });
-      }
-    } else {
-      try {
-        await saveTransactionData(data.partnerId || null);
-      } catch (err) {
-        setSubmitting(false);
-      }
+    setSubmitting(true);
+    try {
+      await saveTransactions(supabase, [row]);
+      setIsFormOpen(false);
+      await refreshAfterWrite();
+      customToast.success(editingTx ? "Transaction updated!" : "Transaction saved!");
+    } catch (err) {
+      console.error("Error saving transaction:", err);
+      customToast.error(describeMoneyError(err));
+    } finally {
+      setSubmitting(false);
     }
   });
+
+  // Tải lại giao dịch, ví (số dư) và đối tác sau mỗi lần ghi
+  const refreshAfterWrite = async () => {
+    const { data: walletsData } = await supabase.from("wallets").select("*").order("created_at", { ascending: true });
+    const wl = walletsData || wallets;
+    setWallets(wl);
+    await fetchTransactions(wl);
+    const { data: partnersData } = await supabase.from("debt_partners").select("id, name").order("name", { ascending: true });
+    setDebtPartners(partnersData || []);
+  };
+
+  const runDelete = async (id: string) => {
+    setSubmitting(true);
+    try {
+      await deleteTransaction(supabase, id);
+      setIsFormOpen(false);
+      await refreshAfterWrite();
+      customToast.success("Transaction deleted successfully!");
+    } catch (err) {
+      console.error("Error deleting transaction:", err);
+      customToast.error(describeMoneyError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleDeleteTx = async (id: string) => {
     customToast.confirm(
       "Are you sure you want to delete this transaction?",
-      async () => {
-        setSubmitting(true);
-        try {
-          const { error } = await supabase
-            .from("transactions")
-            .delete()
-            .eq("id", id);
-
-          if (error) throw error;
-          setIsFormOpen(false);
-          fetchTransactions();
-          customToast.success("Transaction deleted successfully!");
-        } catch (err: any) {
-          console.error("Error deleting transaction:", err);
-          customToast.error("Failed to delete transaction");
-        } finally {
-          setSubmitting(false);
-        }
-      },
+      async () => { await runDelete(id); },
       { confirmLabel: "Delete", variant: "danger" }
     );
   };
 
+  // Các khoản còn nợ của đối tác đang chọn trong form (cũ nhất trước). Khi sửa một lần trả, luôn giữ khoản gốc của nó.
+  const formOpenDebts = (isRepayment && formPartnerId && formPartnerId !== "NEW")
+    ? (() => {
+        const list = openDebts(transactions, formPartnerId);
+        if (editingTx?.repays_transaction_id && !list.some(d => d.id === editingTx.repays_transaction_id)) {
+          const orig = transactions.find(t => t.id === editingTx.repays_transaction_id);
+          if (orig) {
+            const paid = transactions.filter(t => t.repays_transaction_id === orig.id).reduce((s2, t) => s2 + Number(t.amount), 0);
+            list.unshift({ id: orig.id, type: orig.type as "DEBT_LENT" | "DEBT_BORROWED", principal: Number(orig.amount), paid,
+              remaining: Math.max(0, Number(orig.amount) - paid), overpaid: Math.max(0, paid - Number(orig.amount)),
+              tag: "PAID", overdue: false, repayments: [] });
+          }
+        }
+        return list;
+      })()
+    : [];
 
+  const debtLabel = (debtId: string) => {
+    const d = transactions.find(t => t.id === debtId);
+    if (!d) return "Debt";
+    const kind = d.type === "DEBT_LENT" ? "You lent" : "You borrowed";
+    return `${d.description || kind} (${kind.toLowerCase()} ${formatCurrency(Number(d.amount))}, ${new Date(d.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })})`;
+  };
+
+  // Mặc định chọn khoản cũ nhất khi đổi đối tác (spec debts.md)
+  useEffect(() => {
+    if (!isFormOpen || !isRepayment || editingTx) return;
+    if (!formOpenDebts.some(d => d.id === formRepayDebtId)) {
+      setValue("repayDebtId", formOpenDebts[0]?.id || "");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFormOpen, isRepayment, formPartnerId, transactions]);
+
+  // Xem trước cách chia khi số tiền lớn hơn số còn nợ (chỉ khi tạo mới)
+  useEffect(() => {
+    const amt = parseVndInput(formAmount);
+    if (!isFormOpen || !isRepayment || editingTx || !formRepayDebtId || !Number.isFinite(amt) || amt <= 0) {
+      setRepayPreview(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const plan = await planRepayment(supabase, formRepayDebtId, amt);
+        if (!cancelled) setRepayPreview(plan);
+      } catch {
+        if (!cancelled) setRepayPreview(null);
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [isFormOpen, isRepayment, editingTx, formRepayDebtId, formAmount]);
 
   // --- CHAT AI PARSING WITH PERSISTED MESSAGES LOGGING ---
   const handleSendMessage = async () => {
@@ -702,9 +698,7 @@ function TransactionsContent() {
 
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({
           message: userText,
           wallets: wallets.filter(w => !w.is_hidden).map((w) => w.name),
@@ -731,6 +725,14 @@ function TransactionsContent() {
         partner: result.partner || undefined,
         due_date: result.due_date || undefined,
         note: (result.note && result.note.toLowerCase() !== "null" && result.note.toLowerCase() !== "none" && result.note !== ".") ? result.note : undefined,
+        repayment_direction: result.repayment_direction || null,
+        paid_on_behalf: result.paid_on_behalf === true,
+        ...(result.type === "DEBT_REPAYMENT"
+          ? await previewAiRepayment(result.partner || null, result.repayment_direction || null, Number(result.amount))
+          : {}),
+        ...(!(Number(result.amount) > 0)
+          ? { repayment_error: `I couldn't read the amount. Try again with a number, e.g. "lunch 30k".` }
+          : {}),
         status: "pending" as const,
       };
 
@@ -754,7 +756,7 @@ function TransactionsContent() {
       }]);
     } catch (err: any) {
       console.error("AI Assistant Error:", err);
-      const errText = `❌ Error: ${err.message || "Something went wrong while talking to the AI. Please verify your API keys or try again."}`;
+      const errText = `❌ Error: ${err instanceof TypeError ? "Couldn't reach the AI. Check your connection and try again." : err.message || "Something went wrong while talking to the AI. Please try again."}`;
       
       // Save AI error log in Supabase
       const { data: aiErrData } = await supabase.from("chat_messages").insert({
@@ -774,202 +776,163 @@ function TransactionsContent() {
     }
   };
 
+  // Thẻ trả nợ từ AI: chọn khoản cũ nhất còn nợ theo đúng chiều, rồi xem trước cách chia (spec debts.md, D8).
+  const previewAiRepayment = async (
+    partnerName: string | null,
+    dir: RepaymentDirection | null,
+    amount: number
+  ): Promise<{ repayment_plan?: { debt_id: string; amount: number; label: string }[]; repayment_error: string | null }> => {
+    const partner = partnerName ? debtPartners.find(p => p.name.toLowerCase() === partnerName.toLowerCase()) : null;
+    if (!partner) {
+      return { repayment_error: `No unpaid debts with "${partnerName || "this person"}". Record the loan first.` };
+    }
+    if (!dir) {
+      return { repayment_error: `I couldn't tell who paid whom. Try "${partner.name} paid me 50k" or "I paid ${partner.name} 50k".` };
+    }
+    const debt = pickOldestOpenDebt(transactions, partner.id, dir);
+    if (!debt) {
+      return {
+        repayment_error: dir === "THEY_PAY_ME"
+          ? `${partner.name} doesn't owe you anything right now.`
+          : `You don't owe ${partner.name} anything right now.`
+      };
+    }
+    try {
+      const plan = await planRepayment(supabase, debt.id, amount);
+      return { repayment_plan: plan.map(p => ({ ...p, label: debtLabel(p.debt_id) })), repayment_error: null };
+    } catch (err) {
+      return { repayment_error: describeMoneyError(err) };
+    }
+  };
+
+  // Bỏ dòng "đi vay" của thẻ trả hộ (Q21: người dùng xóa được một dòng trên thẻ trước khi Lưu)
+  const dropPaidOnBehalf = (msgId: string) => {
+    setMessages(prev => prev.map(m => m.id === msgId && m.confirmationCard
+      ? { ...m, confirmationCard: { ...m.confirmationCard, paid_on_behalf: false } }
+      : m));
+  };
+
   const handleConfirmCard = async (msgId: string, action: "save" | "cancel") => {
-    if (!user) return;
-    
+    if (!user || submitting) return;
+
     const targetMsg = messages.find(m => m.id === msgId);
     if (!targetMsg || !targetMsg.confirmationCard) return;
     const card = targetMsg.confirmationCard;
 
     if (action === "cancel") {
       const updatedCard = { ...card, status: "cancelled" as const };
-      
-      // Update DB record
       if (targetMsg.dbId) {
-        await supabase.from("chat_messages")
-          .update({ confirmation_card: updatedCard })
-          .eq("id", targetMsg.dbId);
+        await supabase.from("chat_messages").update({ confirmation_card: updatedCard }).eq("id", targetMsg.dbId);
       }
-
-      setMessages((prev) => 
-        prev.map((msg) => {
-          if (msg.id === msgId && msg.confirmationCard) {
-            return {
-              ...msg,
-              text: `❌ Transaction cancelled. Feel free to type another request.`,
-              confirmationCard: updatedCard
-            };
-          }
-          return msg;
-        })
+      setMessages((prev) =>
+        prev.map((msg) => msg.id === msgId && msg.confirmationCard
+          ? { ...msg, text: `❌ Transaction cancelled. Feel free to type another request.`, confirmationCard: updatedCard }
+          : msg)
       );
       return;
     }
 
-    // "save" action
-    const isDebt = card.type === "DEBT_LENT" || card.type === "DEBT_BORROWED" || card.type === "DEBT_REPAYMENT";
-    let partnerId = null;
-    let matchedPartner = null;
-
-    if (isDebt && card.partner) {
-      matchedPartner = debtPartners.find(p => p.name.toLowerCase() === card.partner!.toLowerCase());
-      if (matchedPartner) {
-        partnerId = matchedPartner.id;
-      }
+    if (card.repayment_error) {
+      customToast.error(card.repayment_error);
+      return;
     }
 
-    const saveAICard = async (pId: string | null) => {
+    const isActualDebt = card.type === "DEBT_LENT" || card.type === "DEBT_BORROWED";
+    const needsPartner = isActualDebt || (card.type === "EXPENSE" && card.paid_on_behalf);
+    const matchedPartner = card.partner
+      ? debtPartners.find(p => p.name.toLowerCase() === card.partner!.toLowerCase()) || null
+      : null;
+
+    const visibleWallets = wallets.filter(w => !w.is_hidden); // AI chỉ được gửi tên ví không ẩn
+    const wId = visibleWallets.find(w => w.name.toLowerCase() === card.wallet.toLowerCase())?.id || visibleWallets[0]?.id || "";
+    if (!wId) {
+      customToast.error("Create a wallet first.");
+      return;
+    }
+    let cId: string | null = null;
+    if ((card.type === "EXPENSE" || card.type === "INCOME") && card.category) {
+      cId = categories.find(c => c.name.toLowerCase() === card.category!.toLowerCase())?.id || categories[0]?.id || null;
+    }
+    const toWalletId = card.type === "TRANSFER" && card.to_wallet
+      ? wallets.find(w => w.name.toLowerCase() === card.to_wallet!.toLowerCase())?.id || null
+      : null;
+
+    const buildRows = (): SaveRow[] => {
+      if (card.type === "EXPENSE" && card.paid_on_behalf && card.partner) {
+        return paidOnBehalfRows({
+          amount: card.amount, walletId: wId, categoryId: cId, description: card.description, note: card.note || null,
+          partnerId: matchedPartner?.id || null, newPartnerName: matchedPartner ? null : card.partner.trim(),
+        });
+      }
+      if (card.type === "DEBT_REPAYMENT") {
+        return [{
+          type: "DEBT_REPAYMENT", amount: card.amount, wallet_id: wId,
+          repays_transaction_id: card.repayment_plan?.[0]?.debt_id || null, split: true,
+          description: card.description, note: card.note || null,
+        }];
+      }
+      return [{
+        type: card.type as SaveRow["type"],
+        amount: card.amount,
+        wallet_id: wId,
+        to_wallet_id: toWalletId,
+        category_id: cId,
+        debt_partner_id: isActualDebt ? matchedPartner?.id || null : null,
+        new_partner_name: isActualDebt && !matchedPartner ? card.partner?.trim() || null : null,
+        due_date: (isActualDebt && card.due_date) ? new Date(card.due_date).toISOString() : null,
+        description: card.description,
+        note: card.note || null,
+      }];
+    };
+
+    const saveAICard = async () => {
+      setSubmitting(true);
       try {
-        // Resolve Wallet
-        const wId = wallets.find(w => w.name.toLowerCase() === card.wallet.toLowerCase())?.id || wallets[0]?.id;
-        
-        // Resolve Category
-        const isActualDebt = card.type === "DEBT_LENT" || card.type === "DEBT_BORROWED";
-        let cId = null;
-        if (!isActualDebt && card.type !== "TRANSFER" && card.category) {
-          cId = categories.find(c => c.name.toLowerCase() === card.category!.toLowerCase())?.id || categories[0]?.id;
-        }
+        await saveTransactions(supabase, buildRows());
+        await refreshAfterWrite();
 
-        // Standard Wallet Negative Balance Prevention (skip for credit card and TRANSFER destination)
-        const targetWallet = wallets.find(w => w.id === wId);
-        if (targetWallet && !targetWallet.is_credit_card && card.type !== "TRANSFER") {
-          let isRepaymentLent = false;
-          if (card.type === "DEBT_REPAYMENT" && pId) {
-            const pendingDebt = transactions.find(t => 
-              t.debt_partner_id === pId && 
-              t.status === "PENDING" && 
-              (t.type === "DEBT_LENT" || t.type === "DEBT_BORROWED")
-            );
-            isRepaymentLent = pendingDebt ? pendingDebt.type === "DEBT_LENT" : false;
-          }
-          
-          let delta = 0;
-          if (card.type === "EXPENSE" || card.type === "DEBT_LENT") {
-            delta = -card.amount;
-          } else if (card.type === "INCOME" || card.type === "DEBT_BORROWED") {
-            delta = card.amount;
-          } else if (card.type === "DEBT_REPAYMENT") {
-            delta = isRepaymentLent ? card.amount : -card.amount;
-          }
-
-          if (targetWallet.balance + delta < 0) {
-            customToast.error(`Cannot save! Standard wallet "${targetWallet.name}" balance cannot drop below 0. Current: ${targetWallet.balance.toLocaleString()} VND.`);
-            return;
-          }
-        }
-
-        // For TRANSFER: also check source wallet balance
-        let toWalletId: string | null = null;
-        if (card.type === "TRANSFER" && card.to_wallet) {
-          toWalletId = wallets.find(w => w.name.toLowerCase() === card.to_wallet!.toLowerCase())?.id || null;
-          // Check source wallet has enough
-          if (targetWallet && !targetWallet.is_credit_card) {
-            if (targetWallet.balance - card.amount < 0) {
-              customToast.error(`Cannot transfer! Source wallet "${targetWallet.name}" has insufficient balance. Current: ${targetWallet.balance.toLocaleString()} VND.`);
-              return;
-            }
-          }
-        }
-
-        // Save Transaction to Supabase
-        const status = isActualDebt ? "PENDING" : "COMPLETED";
-        const { data: newTx, error: txErr } = await supabase.from("transactions").insert({
-          user_id: user.id,
-          wallet_id: wId,
-          to_wallet_id: toWalletId || null,
-          category_id: cId || null,
-          debt_partner_id: pId || null,
-          amount: card.amount,
-          type: card.type,
-          description: card.description,
-          note: card.note || null,
-          due_date: (isActualDebt && card.due_date) ? new Date(card.due_date).toISOString() : null,
-          status: status
-        }).select().single();
-
-        if (txErr) throw txErr;
-
-        // Repayment Sync
-        if (card.type === "DEBT_REPAYMENT" && pId && newTx) {
-          const { data: originalDebt } = await supabase
-            .from("transactions")
-            .select("id")
-            .eq("debt_partner_id", pId)
-            .eq("status", "PENDING")
-            .in("type", ["DEBT_BORROWED", "DEBT_LENT"])
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          if (originalDebt) {
-            await supabase
-              .from("transactions")
-              .update({ 
-                status: "COMPLETED",
-                repaid_by_transaction_id: newTx.id
-              })
-              .eq("id", originalDebt.id);
-          }
-        }
-
-        fetchTransactions();
-
-        // Update DB AI Message status to saved
         const updatedCard = { ...card, status: "saved" as const };
         if (targetMsg.dbId) {
-          await supabase.from("chat_messages")
-            .update({ confirmation_card: updatedCard })
-            .eq("id", targetMsg.dbId);
+          await supabase.from("chat_messages").update({ confirmation_card: updatedCard }).eq("id", targetMsg.dbId);
         }
 
-        // Update message state in client
-        setMessages((prev) =>
-          prev.map((msg) => {
-            if (msg.id === msgId && msg.confirmationCard) {
-              let successText = `✅ Saved transaction **${card.description}** successfully!\nAmount: ${formatCurrency(card.amount)} in **${card.wallet}** wallet.`;
-              if (card.type === "TRANSFER" && card.to_wallet) {
-                successText = `✅ Transfer recorded successfully!\nAmount: ${formatCurrency(card.amount)} from **${card.wallet}** → **${card.to_wallet}**.`;
-              } else if (isDebt && card.partner) {
-                const actionLabel = card.type === "DEBT_LENT" ? "lent to" : card.type === "DEBT_BORROWED" ? "borrowed from" : "repaid with";
-                successText = `✅ Recorded debt action successfully!\nAmount: ${formatCurrency(card.amount)} in **${card.wallet}** wallet ${card.type === "DEBT_REPAYMENT" ? "repayment for" : actionLabel} **${card.partner}** (Status: ${status}).`;
-              } else if (card.category) {
-                successText += ` (Category: ${card.category}).`;
-              }
-              if (card.note) {
-                successText += `\nNote: *"${card.note}"*`;
-              }
-              if (card.due_date) {
-                successText += `\nDue Date: *"${new Date(card.due_date).toLocaleDateString()}"*`;
-              }
-              return {
-                ...msg,
-                text: successText,
-                confirmationCard: updatedCard
-              };
-            }
-            return msg;
-          })
-        );
+        let successText = `✅ Saved transaction **${card.description}** successfully!\nAmount: ${formatCurrency(card.amount)} in **${card.wallet}** wallet.`;
+        if (card.type === "TRANSFER" && card.to_wallet) {
+          successText = `✅ Transfer recorded successfully!\nAmount: ${formatCurrency(card.amount)} from **${card.wallet}** → **${card.to_wallet}**.`;
+        } else if (card.type === "EXPENSE" && card.paid_on_behalf && card.partner) {
+          successText = `✅ Saved **${card.description}** (${formatCurrency(card.amount)}) paid by **${card.partner}**.\nYou now owe ${card.partner} ${formatCurrency(card.amount)}. Your wallet balance didn't change.`;
+        } else if (card.type === "DEBT_REPAYMENT" && card.partner) {
+          successText = `✅ Recorded repayment of ${formatCurrency(card.amount)} with **${card.partner}** in **${card.wallet}** wallet.`;
+        } else if (isActualDebt && card.partner) {
+          const actionLabel = card.type === "DEBT_LENT" ? "lent to" : "borrowed from";
+          successText = `✅ Recorded debt successfully!\nAmount: ${formatCurrency(card.amount)} in **${card.wallet}** wallet ${actionLabel} **${card.partner}**.`;
+        } else if (card.category) {
+          successText += ` (Category: ${card.category}).`;
+        }
+        if (card.note) successText += `\nNote: *"${card.note}"*`;
+        if (card.due_date) successText += `\nDue Date: *"${new Date(card.due_date).toLocaleDateString()}"*`;
 
+        setMessages((prev) => prev.map((msg) => msg.id === msgId && msg.confirmationCard
+          ? { ...msg, text: successText, confirmationCard: updatedCard }
+          : msg));
         customToast.success(`Transaction "${card.description}" saved!`);
-      } catch (err: any) {
-        console.error("Error inside saveAICard:", err);
-        customToast.error("Failed to save transaction: " + (err.message || "Unknown error"));
+      } catch (err) {
+        console.error("Error saving AI card:", err);
+        customToast.error(describeMoneyError(err));
+      } finally {
+        setSubmitting(false);
       }
     };
 
-    if (isDebt && card.partner && !matchedPartner) {
+    if (needsPartner && card.partner && !matchedPartner) {
+      // Tên đối tác do AI đoán: hỏi lại trước khi tạo. Đối tác và giao dịch được ghi cùng lúc.
       setPartnerConfirmData({
         partnerName: card.partner.trim(),
-        onConfirm: async (createdPartnerId: string) => {
-          await saveAICard(createdPartnerId);
-        },
+        onConfirm: saveAICard,
         onCancel: () => {}
       });
     } else {
-      try {
-        await saveAICard(partnerId);
-      } catch (err) {}
+      await saveAICard();
     }
   };
 
@@ -1162,6 +1125,7 @@ function TransactionsContent() {
   };
 
   const getTxIconComponent = (tx: Transaction) => {
+    if (tx.type === "ADJUSTMENT") return SlidersHorizontal;
     if (tx.type === "TRANSFER") return ArrowRight;
     if (tx.type === "DEBT_LENT" || tx.type === "DEBT_BORROWED") return TrendingUp;
     if (tx.type === "DEBT_REPAYMENT") return UserCheck;
@@ -1196,7 +1160,8 @@ function TransactionsContent() {
     { value: "TRANSFER", label: "Transfer" },
     { value: "DEBT_LENT", label: "Lent" },
     { value: "DEBT_BORROWED", label: "Borrowed" },
-    { value: "DEBT_REPAYMENT", label: "Repayment" }
+    { value: "DEBT_REPAYMENT", label: "Repayment" },
+    { value: "ADJUSTMENT", label: "Adjustment" }
   ];
 
   const partnerFilterOptions = [
@@ -1278,6 +1243,7 @@ function TransactionsContent() {
                   </button>
                   <button
                     onClick={openCreateForm}
+                    data-testid="add-tx"
                     className="flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 rounded-xl text-xs font-bold shadow-md shadow-emerald-500/10 transition-all cursor-pointer shrink-0"
                   >
                     <Plus className="h-4 w-4 stroke-[2.5]" />
@@ -1387,7 +1353,10 @@ function TransactionsContent() {
                         <div className="space-y-2">
                           {groupedTransactions[date].map((tx) => {
                             const Icon = getTxIconComponent(tx);
-                            const isExpense = tx.type === "EXPENSE" || tx.type === "DEBT_LENT" || tx.type === "TRANSFER";
+                            // Dấu theo ảnh hưởng thật lên ví (trả nợ và điều chỉnh có thể + hoặc −). Đang lọc theo ví đích của
+                            // một lần chuyển thì hiện +.
+                            const effect = txWalletEffect(tx, filterWalletId !== "All" ? filterWalletId : undefined);
+                            const isExpense = effect < 0;
                             const amtVal = Number(tx.amount);
 
                             return (
@@ -1405,7 +1374,14 @@ function TransactionsContent() {
                                     <Icon className="h-4 w-4" />
                                   </div>
                                   <div>
-                                    <h5 className="text-xs font-semibold">{tx.description}</h5>
+                                    <h5 className="text-xs font-semibold flex items-center gap-1.5">
+                                      {tx.description}
+                                      {tx.type === "ADJUSTMENT" && (
+                                        <span className="text-[8px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/20 px-1.5 py-0.5 rounded-full">
+                                          Adjustment
+                                        </span>
+                                      )}
+                                    </h5>
                                     <div className="flex items-center gap-1.5 mt-0.5 text-[9px] text-muted-foreground">
                                       <span>{new Date(tx.created_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</span>
                                       <span>•</span>
@@ -1578,8 +1554,41 @@ function TransactionsContent() {
                               )}
                               {msg.confirmationCard.partner && (
                                 <div className="flex justify-between">
-                                  <span className="text-slate-400">Partner:</span>
+                                  <span className="text-slate-400">{msg.confirmationCard.paid_on_behalf ? "Paid by:" : "Partner:"}</span>
                                   <span className="font-semibold text-amber-500">{msg.confirmationCard.partner}</span>
+                                </div>
+                              )}
+                              {msg.confirmationCard.type === "DEBT_REPAYMENT" && msg.confirmationCard.repayment_plan && (
+                                <div className="space-y-1 border-t border-dashed border-border/20 pt-1.5" data-testid="repayment-plan">
+                                  <span className="text-slate-400 block">
+                                    {msg.confirmationCard.repayment_direction === "THEY_PAY_ME" ? "Money in, applied to:" : "Money out, applied to:"}
+                                  </span>
+                                  {msg.confirmationCard.repayment_plan.map((part) => (
+                                    <div key={part.debt_id} className="flex justify-between gap-2 text-[11px]">
+                                      <span className="text-slate-300 truncate">{part.label}</span>
+                                      <span className="font-semibold text-emerald-400 shrink-0">{formatCurrency(part.amount)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              {msg.confirmationCard.repayment_error && (
+                                <div className="text-[11px] text-rose-400 font-semibold border-t border-dashed border-border/20 pt-1.5" data-testid="repayment-error">
+                                  {msg.confirmationCard.repayment_error}
+                                </div>
+                              )}
+                              {msg.confirmationCard.type === "EXPENSE" && msg.confirmationCard.paid_on_behalf && msg.confirmationCard.partner && (
+                                <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 px-2 py-1.5 text-[11px]" data-testid="paid-on-behalf-line">
+                                  <span className="text-amber-300">
+                                    + Borrowed {formatCurrency(msg.confirmationCard.amount)} from {msg.confirmationCard.partner} (they paid). Wallet balance won&apos;t change.
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => dropPaidOnBehalf(msg.id)}
+                                    className="text-slate-400 hover:text-white shrink-0 cursor-pointer"
+                                    title="Remove this line (record as a normal expense)"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
                                 </div>
                               )}
                               {msg.confirmationCard.category && (
@@ -1611,7 +1620,8 @@ function TransactionsContent() {
                               </button>
                               <button
                                 onClick={() => handleConfirmCard(msg.id, "save")}
-                                className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400 transition-all cursor-pointer text-[11px]"
+                                disabled={submitting || !!msg.confirmationCard.repayment_error}
+                                className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400 transition-all cursor-pointer text-[11px] disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 <Check className="h-3.5 w-3.5" /> Save
                               </button>
@@ -1689,6 +1699,7 @@ function TransactionsContent() {
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Type</label>
                   <Select
+                    testId="tx-type"
                     value={formType}
                     onValueChange={(val) => {
                       setValue("type", val);
@@ -1716,6 +1727,7 @@ function TransactionsContent() {
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Amount (VND)</label>
                   <MoneyInput
+                    id="tx-amount"
                     value={formAmount}
                     onChange={(raw) => {
                       setValue("amount", raw);
@@ -1745,6 +1757,7 @@ function TransactionsContent() {
                   {formType === "TRANSFER" ? "From Wallet" : "Account/Wallet"}
                 </label>
                 <Select
+                  testId="tx-wallet"
                   value={formWalletId}
                   onValueChange={(val) => {
                     setValue("walletId", val);
@@ -1763,6 +1776,7 @@ function TransactionsContent() {
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">To Wallet</label>
                   <Select
+                    testId="tx-to-wallet"
                     value={formToWalletId}
                     onValueChange={(val) => {
                       setValue("toWalletId", val);
@@ -1803,6 +1817,7 @@ function TransactionsContent() {
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Debt Partner</label>
                   <div className="relative">
                     <select
+                      data-testid="tx-partner"
                       value={formPartnerId}
                       onChange={(e) => {
                         setValue("partnerId", e.target.value);
@@ -1817,7 +1832,9 @@ function TransactionsContent() {
                       {debtPartners.map((dp) => (
                         <option key={dp.id} value={dp.id}>{dp.name}</option>
                       ))}
-                      <option value="NEW" className="text-emerald-500 font-bold">+ Add New Partner...</option>
+                      {!isRepayment && (
+                        <option value="NEW" className="text-emerald-500 font-bold">+ Add New Partner...</option>
+                      )}
                     </select>
                     <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                   </div>
@@ -1825,8 +1842,57 @@ function TransactionsContent() {
                 </div>
               )}
 
+              {/* Which debt this repayment is for (spec debts.md). Default: the oldest unpaid one. */}
+              {isRepayment && formPartnerId && formPartnerId !== "NEW" && (
+                <div className="space-y-1">
+                  <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Debt to repay</label>
+                  {formOpenDebts.length > 0 ? (
+                    <div className="relative">
+                      <select
+                        value={formRepayDebtId}
+                        disabled={!!editingTx}
+                        onChange={(e) => {
+                          setValue("repayDebtId", e.target.value);
+                          trigger("repayDebtId");
+                        }}
+                        data-testid="repay-debt-select"
+                        className="w-full bg-background border border-border rounded-xl p-2 pr-8 text-xs text-foreground appearance-none focus:outline-none focus:border-emerald-500/40 font-semibold disabled:opacity-70"
+                      >
+                        {formOpenDebts.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.type === "DEBT_LENT" ? "They owe you" : "You owe"} {formatCurrency(d.remaining)} of {formatCurrency(d.principal)} · {debtLabel(d.id)}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">No unpaid debts with this contact.</p>
+                  )}
+                  {formErrors.repayDebtId && <span className="text-[10px] text-rose-500 block mt-0.5">{formErrors.repayDebtId.message}</span>}
+                  {repayPreview && repayPreview.length > 0 && (repayPreview.length > 1 || repayPreview[0].debt_id !== formRepayDebtId ||
+                    repayPreview[0].amount > (formOpenDebts.find(d => d.id === formRepayDebtId)?.remaining ?? Infinity)) && (
+                    <div className="mt-1 rounded-xl bg-accent/50 border border-border p-2 text-[10px] space-y-0.5" data-testid="repay-preview">
+                      <span className="font-bold text-muted-foreground block">This payment will be applied as:</span>
+                      {repayPreview.map((part) => {
+                        const d = formOpenDebts.find(x => x.id === part.debt_id);
+                        const over = d ? Math.max(0, part.amount - d.remaining) : 0;
+                        return (
+                          <div key={part.debt_id} className="flex justify-between gap-2">
+                            <span className="truncate">{debtLabel(part.debt_id)}</span>
+                            <span className="font-semibold shrink-0">
+                              {formatCurrency(part.amount)}{over > 0 ? ` (overpaid ${formatCurrency(over)})` : ""}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Add New Partner input */}
-              {(isDebt || isRepayment) && formPartnerId === "NEW" && (
+              {isDebt && formPartnerId === "NEW" && (
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">New Partner Name</label>
                   <input
@@ -1883,6 +1949,7 @@ function TransactionsContent() {
                 <button
                   type="submit"
                   disabled={submitting}
+                  data-testid="tx-save"
                   className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold transition-all disabled:opacity-50 cursor-pointer text-xs flex items-center justify-center"
                 >
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
@@ -1932,37 +1999,9 @@ function TransactionsContent() {
                 <button
                   type="button"
                   onClick={async () => {
-                    try {
-                      const { data: existing, error: checkErr } = await supabase
-                        .from("debt_partners")
-                        .select("id")
-                        .eq("user_id", user?.id)
-                        .ilike("name", partnerConfirmData.partnerName.trim());
-
-                      if (checkErr) throw checkErr;
-                      if (existing && existing.length > 0) {
-                        customToast.error("A contact with this name already exists.");
-                        setPartnerConfirmData(null);
-                        return;
-                      }
-
-                      const { data: newPartner, error: partnerErr } = await supabase
-                        .from("debt_partners")
-                        .insert({ user_id: user?.id, name: partnerConfirmData.partnerName.trim() })
-                        .select()
-                        .single();
-
-                      if (partnerErr) throw partnerErr;
-                      
-                      setDebtPartners(prev => [...prev, { id: newPartner.id, name: newPartner.name }]);
-                      
-                      const onConfirmCb = partnerConfirmData.onConfirm;
-                      setPartnerConfirmData(null);
-                      await onConfirmCb(newPartner.id);
-                    } catch (err: any) {
-                      console.error("Error creating partner in confirmation modal:", err);
-                      customToast.error("Failed to create partner: " + err.message);
-                    }
+                    const onConfirmCb = partnerConfirmData.onConfirm;
+                    setPartnerConfirmData(null);
+                    await onConfirmCb();
                   }}
                   className="flex-1 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:from-emerald-400 hover:to-teal-500 font-bold transition-all cursor-pointer text-xs text-center"
                 >

@@ -42,8 +42,8 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 
 ## Lệnh cơ bản
 - `npm install`; `npm run dev` (http://localhost:3000); `npm run lint`; `npm run build`
-- Test (cần Docker + `npx supabase start`): `npm test` (Vitest, `src/**/*.test.ts`), `npm run test:db` (pgTAP, `supabase/tests/`),
-  `npm run test:e2e` (Playwright tự chạy dev server cổng 3100 trỏ vào Supabase local, Gemini bị tắt)
+- Test: `npm test` (Vitest, `src/**/*.test.ts`). **Cấm chạy test cần Docker** (`test:db`, `test:e2e`, `supabase start`) từ 2026-11-16: làm máy hết RAM. Agent chỉ chạy `npm test`, `npm run lint`, `npm run build`. Cần kiểm DB/giao diện thì viết kịch bản test thủ công và nhờ người dùng chạy.
+  (Vẫn giữ và viết thêm file pgTAP `supabase/tests/`, Playwright `e2e/` để người dùng chạy khi muốn.)
 - Chạy một test: `npx vitest run <file> -t "<tên>"` · `npx supabase test db supabase/tests/<file>.sql` · `npx playwright test e2e/<file> --project=mobile`
 - **Cấm** `--linked` với `supabase test db` / `db reset` (chạm production).
 

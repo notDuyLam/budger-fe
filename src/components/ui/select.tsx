@@ -6,7 +6,7 @@ import { ChevronDown, Check } from "lucide-react";
 interface SelectOption {
   value: string;
   label: string;
-  icon?: React.ComponentType<any>;
+  icon?: React.ComponentType<{ className?: string }>;
 }
 
 interface SelectProps {
@@ -15,9 +15,11 @@ interface SelectProps {
   options: SelectOption[];
   placeholder?: string;
   className?: string;
+  /** data-testid cho nút mở danh sách (dùng trong E2E) */
+  testId?: string;
 }
 
-export function Select({ value, onValueChange, options, placeholder = "Select...", className = "" }: SelectProps) {
+export function Select({ value, onValueChange, options, placeholder = "Select...", className = "", testId }: SelectProps) {
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
@@ -37,6 +39,7 @@ export function Select({ value, onValueChange, options, placeholder = "Select...
     <div ref={containerRef} className={`relative w-full ${className}`}>
       <button
         type="button"
+        data-testid={testId}
         onClick={() => setOpen(!open)}
         className="w-full flex items-center justify-between bg-background border border-border rounded-xl p-2.5 text-xs text-foreground font-semibold focus:outline-none focus:border-emerald-500/40 hover:bg-accent/30 transition-colors cursor-pointer text-left"
       >

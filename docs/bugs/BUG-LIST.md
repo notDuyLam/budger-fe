@@ -21,6 +21,12 @@
 | BUG-012 | Hai lần lưu nhiều dòng trên 2 ví theo thứ tự ngược nhau có thể deadlock (Postgres tự hủy một bên, dữ liệu nguyên vẹn, người dùng thấy lỗi) | Thấp | Mới | DB | Reviewer M2 |
 | BUG-013 | Chỉ đổi thời điểm giao dịch khi đang có thao tác song song có thể làm "số dư sau giao dịch" hiển thị cũ (số dư ví vẫn đúng) | Thấp | Mới | DB | Reviewer M2 |
 | BUG-014 | Giao dịch chuyển ví có ví đích đã bị xóa thì không sửa được nữa, chỉ xóa được | Thấp | Mới | Giao dịch | Reviewer M2 |
+| BUG-015 | Mạng chập chờn: DB đã lưu nhưng mất phản hồi, người dùng bấm Lưu lại thì giao dịch bị ghi 2 lần | Trung bình | Mới | Giao dịch, AI | Reviewer M3 |
+| BUG-016 | Sửa ví (số dư + tên/cờ) chạy 2 lệnh rời, lệnh sau lỗi thì số dư đã đổi mà tên/cờ chưa đổi | Thấp | Đã giảm nhẹ | Ví | Reviewer M3 |
+| BUG-017 | Hai dòng của ca trả hộ (chi tiêu + đi vay) không liên kết: xóa một dòng không đụng dòng kia | Thấp | Mới | Giao dịch, AI | Reviewer M3 |
+| BUG-018 | Form trả nợ: đối tác vừa nợ mình vừa được mình nợ thì khoản mặc định có thể sai chiều | Thấp | Mới | Nợ | Reviewer M3 |
+| BUG-019 | Cách chia trên thẻ AI trả nợ tính lúc tạo thẻ, DB chia lại lúc lưu, có thể khác nếu thiết bị khác vừa ghi | Thấp | Mới | AI, Nợ | Reviewer M3 |
+| BUG-020 | "Seed demo data" gọi nhiều hàm DB rời, lỗi giữa chừng để lại nửa dữ liệu demo | Thấp | Mới | Dashboard | Reviewer M3 |
 
 ## Chi tiết
 
@@ -102,3 +108,15 @@
 - BUG-012: khóa ví được sắp theo id trong từng dòng, nhưng giữa các dòng của một lần lưu thì theo thứ tự đầu vào.
 - BUG-013: khi phần chênh lệch của ví bằng 0, ví không bị khóa trước khi tính lại lịch sử.
 - BUG-014: trigger chỉ cho phép thiếu ví đích khi đang xóa ví đích; sửa dòng đó sau này báo `INVALID_TRANSFER`.
+
+### BUG-015 đến BUG-020: phát hiện của reviewer M3
+- Nguồn: báo cáo reviewer M3 (mục #3, #1, #6, #9, #10, #11). Chi tiết ở `docs/history/changelog.md` (báo cáo M3).
+- BUG-015 (Trung bình): nút Lưu đã khóa khi đang lưu nên bấm đúp không trùng. Còn ca RPC đã commit mà phản hồi mất (4G yếu):
+  app báo lỗi, người dùng bấm lại thì ghi 2 lần. Sửa tận gốc cần thêm "khóa chống trùng" vào `save_transaction` (đổi DB, **phải hỏi**,
+  đưa vào danh sách cuối B2). Tạm thời: lỗi mạng hiện câu "check History before saving again".
+- BUG-016 (Thấp, đã giảm nhẹ ở M3): khi **bật** cờ thẻ tín dụng thì đổi cờ trước rồi mới điều chỉnh (để nhập số âm được); trường hợp khác
+  điều chỉnh trước. Vẫn là 2 lệnh rời; gộp thành một hàm DB `update_wallet` cần hỏi (đổi DB).
+- BUG-017: spec chưa nói; đề xuất cảnh báo khi xóa một dòng "Paid on my behalf", hoặc thêm liên kết giữa 2 dòng (đổi DB).
+- BUG-018: form hiện nhãn "They owe you / You owe" nhưng dễ bỏ sót; đề xuất nhóm khoản nợ theo chiều.
+- BUG-019: tiền vẫn đúng (DB khóa và chia lại); chỉ là hiển thị có thể khác. Đề xuất gọi lại `plan_repayment` ngay trước khi lưu.
+- BUG-020: chỉ ảnh hưởng dữ liệu demo.

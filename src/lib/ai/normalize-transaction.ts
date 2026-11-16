@@ -77,9 +77,18 @@ export function validateAndNormalize(result: any, wallets: string[], categories:
   // Normalize description
   const description = (result.description || "").trim() || "Transaction";
 
-  // Normalize partner: only map for DEBT_LENT, DEBT_BORROWED, and DEBT_REPAYMENT
+  // "Người khác trả hộ" (Q21): chỉ có nghĩa với EXPENSE có đối tác ("nợ Bảo 30k tiền bánh mì").
+  const paid_on_behalf = type === "EXPENSE" && result.paid_on_behalf === true && !!String(result.partner || "").trim();
+
+  // Chiều trả nợ (spec debts.md): THEY_PAY_ME = đối tác trả mình, I_PAY_THEM = mình trả đối tác. Không rõ thì null.
+  const repayment_direction: "THEY_PAY_ME" | "I_PAY_THEM" | null =
+    type === "DEBT_REPAYMENT" && (result.repayment_direction === "THEY_PAY_ME" || result.repayment_direction === "I_PAY_THEM")
+      ? result.repayment_direction
+      : null;
+
+  // Normalize partner: map for debt types, and for EXPENSE paid on the user's behalf
   let partner: string | null = null;
-  if (type === "DEBT_LENT" || type === "DEBT_BORROWED" || type === "DEBT_REPAYMENT") {
+  if (type === "DEBT_LENT" || type === "DEBT_BORROWED" || type === "DEBT_REPAYMENT" || paid_on_behalf) {
     const rawPartner = (result.partner || "").trim();
     if (rawPartner) {
       const matchedPartner = partners.find(
@@ -106,11 +115,10 @@ export function validateAndNormalize(result: any, wallets: string[], categories:
 
   // Normalize due_date
   let due_date = result.due_date && String(result.due_date).trim() ? String(result.due_date).trim() : null;
+  // Chỉ nhận YYYY-MM-DD là ngày có thật; còn lại ("null", "cuối tuần sau", "2026-02-30") bỏ đi để thẻ vẫn lưu được.
   if (due_date) {
-    const lowerDate = due_date.toLowerCase();
-    if (lowerDate === "null" || lowerDate === "undefined" || lowerDate === "none") {
-      due_date = null;
-    }
+    const t = /^\d{4}-\d{2}-\d{2}$/.test(due_date) ? Date.parse(`${due_date}T00:00:00Z`) : NaN;
+    if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== due_date) due_date = null;
   }
 
   return {
@@ -123,5 +131,7 @@ export function validateAndNormalize(result: any, wallets: string[], categories:
     partner,
     note,
     due_date,
+    repayment_direction,
+    paid_on_behalf,
   };
 }

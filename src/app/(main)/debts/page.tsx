@@ -25,11 +25,18 @@ import { Select } from "@/components/ui/select";
 import { MoneyInput } from "@/components/ui/money-input";
 import { z } from "zod";
 import { customToast } from "@/components/ui/custom-toast";
+import { describeMoneyError, summarizeDebt, type TxLike, type DebtTag } from "@/lib/money";
 
 interface DebtItem {
   id: string;
   title: string;
   amount: number;
+  /** Còn nợ / đã trả / trả dư / tag (spec debts.md). Khoản trả mồ côi cũ: remaining = 0. */
+  remaining: number;
+  paid: number;
+  overpaid: number;
+  tag: DebtTag;
+  repayCount: number;
   type: "LENT" | "BORROWED"; // LENT = You Lent (Receivable), BORROWED = You Owe (Payable)
   status: "PENDING" | "COMPLETED" | "OVERDUE";
   date: string;
@@ -106,89 +113,64 @@ export default function DebtsPage() {
 
       if (txsErr) throw txsErr;
 
-      // 3. Map transactions to partners
-      const mappedPartners: Partner[] = (partnersData || []).map((p: any) => {
-        const partnerTxs = (txsData || [])
-          .filter((tx: any) => tx.debt_partner_id === p.id)
-          .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-        
+      // 3. Map transactions to partners. Còn nợ tính từ các lần trả trỏ về khoản gốc (repays_transaction_id).
+      const allTxs = (txsData || []) as (TxLike & { wallets?: { name: string } | null })[];
+      const fmtDate = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+      const mappedPartners: Partner[] = (partnersData || []).map((p: { id: string; name: string }) => {
+        const partnerTxs = allTxs.filter((tx) => tx.debt_partner_id === p.id);
         const debtsList: DebtItem[] = [];
 
-        partnerTxs.forEach((tx: any) => {
+        partnerTxs.forEach((tx) => {
           if (tx.type === "DEBT_LENT" || tx.type === "DEBT_BORROWED") {
-            const dateStr = new Date(tx.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-            const dueDateStr = tx.due_date ? new Date(tx.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : undefined;
-            
-            let status: "PENDING" | "COMPLETED" | "OVERDUE" = tx.status === "COMPLETED" ? "COMPLETED" : "PENDING";
-            if (status === "PENDING" && tx.due_date && new Date(tx.due_date).getTime() < Date.now()) {
-              status = "OVERDUE";
-            }
-
-            // Find if there is a matching repayment that has linked this debt
-            let repaidDate: string | undefined = undefined;
-            let repayWallet: string | undefined = undefined;
-
-            if (tx.repaid_by_transaction_id) {
-              const repaymentTx = partnerTxs.find((r: any) => r.id === tx.repaid_by_transaction_id);
-              if (repaymentTx) {
-                repaidDate = new Date(repaymentTx.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-                repayWallet = repaymentTx.wallets?.name || "Unknown Wallet";
-              }
-            }
-
+            const sum = summarizeDebt(tx, allTxs);
+            const lastRepayment = [...sum.repayments].sort((a2, b2) => (a2.created_at < b2.created_at ? 1 : -1))[0];
             debtsList.push({
               id: tx.id,
               title: tx.description || (tx.type === "DEBT_LENT" ? "Lent money" : "Borrowed money"),
-              amount: Number(tx.amount),
+              amount: sum.principal,
+              remaining: sum.remaining,
+              paid: sum.paid,
+              overpaid: sum.overpaid,
+              tag: sum.tag,
+              repayCount: sum.repayments.length,
               type: tx.type === "DEBT_LENT" ? "LENT" : "BORROWED",
-              status,
-              date: dateStr,
-              dueDate: dueDateStr,
+              status: sum.remaining <= 0 ? "COMPLETED" : sum.overdue ? "OVERDUE" : "PENDING",
+              date: fmtDate(tx.created_at),
+              dueDate: tx.due_date ? fmtDate(tx.due_date) : undefined,
               wallet: tx.wallets?.name || "Unknown Wallet",
-              repaidDate,
-              repayWallet,
-              repaid_by_transaction_id: tx.repaid_by_transaction_id,
+              repaidDate: sum.remaining <= 0 && lastRepayment ? fmtDate(lastRepayment.created_at) : undefined,
+              repayWallet: lastRepayment ? (allTxs.find(t => t.id === lastRepayment.id)?.wallets?.name || undefined) : undefined,
               isOrphanRepayment: false,
-              rawDate: new Date(tx.created_at)
-            } as any);
-          } else if (tx.type === "DEBT_REPAYMENT") {
-            const isMatched = partnerTxs.some((d: any) => d.repaid_by_transaction_id === tx.id);
-            if (!isMatched) {
-              const dateStr = new Date(tx.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-              debtsList.push({
-                id: tx.id,
-                title: tx.description || "Repayment",
-                amount: Number(tx.amount),
-                type: tx.description?.toLowerCase().includes("repaid me") || 
-                      tx.description?.toLowerCase().includes("trả nợ cho mình") || 
-                      tx.description?.toLowerCase().includes("trả nợ mình") ? "LENT" : "BORROWED",
-                status: "COMPLETED",
-                date: dateStr,
-                wallet: tx.wallets?.name || "Unknown Wallet",
-                isOrphanRepayment: true,
-                rawDate: new Date(tx.created_at)
-              } as any);
-            }
+              rawDate: new Date(tx.created_at),
+            });
+          } else if (tx.type === "DEBT_REPAYMENT" && !tx.repays_transaction_id) {
+            // Khoản trả cũ chưa gắn với khoản nợ nào (dữ liệu trước M2). Chiều lấy từ direction đã lưu.
+            debtsList.push({
+              id: tx.id,
+              title: tx.description || "Repayment",
+              amount: Number(tx.amount),
+              remaining: 0,
+              paid: Number(tx.amount),
+              overpaid: 0,
+              tag: "PAID",
+              repayCount: 0,
+              type: tx.direction === 1 ? "LENT" : "BORROWED",
+              status: "COMPLETED",
+              date: fmtDate(tx.created_at),
+              wallet: tx.wallets?.name || "Unknown Wallet",
+              isOrphanRepayment: true,
+              rawDate: new Date(tx.created_at),
+            });
           }
         });
 
-        const totalLent = debtsList
-          .filter(d => d.type === "LENT" && d.status !== "COMPLETED" && !d.repaidDate)
-          .reduce((sum, d) => sum + d.amount, 0);
+        // Hai số tổng tính theo CÒN NỢ (spec debts.md)
+        const totalLent = debtsList.filter(d => d.type === "LENT" && !d.isOrphanRepayment).reduce((sum, d) => sum + d.remaining, 0);
+        const totalBorrowed = debtsList.filter(d => d.type === "BORROWED" && !d.isOrphanRepayment).reduce((sum, d) => sum + d.remaining, 0);
+        const sortedDebts = debtsList.sort((a2, b2) => b2.rawDate.getTime() - a2.rawDate.getTime());
 
-        const totalBorrowed = debtsList
-          .filter(d => d.type === "BORROWED" && d.status !== "COMPLETED" && !d.repaidDate)
-          .reduce((sum, d) => sum + d.amount, 0);
-
-        const sortedDebts = debtsList.sort((a: any, b: any) => b.rawDate.getTime() - a.rawDate.getTime());
-
-        return {
-          id: p.id,
-          name: p.name,
-          totalLent,
-          totalBorrowed,
-          debts: sortedDebts
-        };
+        return { id: p.id, name: p.name, totalLent, totalBorrowed, debts: sortedDebts };
       });
 
       setPartners(mappedPartners);
@@ -255,7 +237,7 @@ export default function DebtsPage() {
       customToast.success("Contact added successfully!");
     } catch (err) {
       console.error("Error adding debt partner:", err);
-      customToast.error("Failed to add contact: " + (err as any).message);
+      customToast.error(describeMoneyError(err));
     } finally {
       setSubmitting(false);
     }
@@ -269,27 +251,35 @@ export default function DebtsPage() {
     return val.toLocaleString("en-US") + " VND";
   };
 
-  const getStatusBadge = (status: "PENDING" | "COMPLETED" | "OVERDUE", repaidDate?: string) => {
-    switch (status) {
-      case "COMPLETED":
-        return (
-          <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="h-2.5 w-2.5" /> Paid {repaidDate ? `on ${repaidDate}` : ""}
-          </span>
-        );
-      case "OVERDUE":
-        return (
-          <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500">
-            <AlertCircle className="h-2.5 w-2.5" /> Overdue
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-600 dark:text-yellow-400">
-            <HelpCircle className="h-2.5 w-2.5" /> Unpaid
-          </span>
-        );
+  // Tag: Unpaid / Partially paid / Paid (kèm "overpaid X") / Overdue (quá hạn mà còn nợ). Spec debts.md.
+  const getStatusBadge = (debt: DebtItem) => {
+    if (debt.status === "OVERDUE") {
+      return (
+        <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500">
+          <AlertCircle className="h-2.5 w-2.5" /> Overdue{debt.tag === "PARTIAL" ? " · partially paid" : ""}
+        </span>
+      );
     }
+    if (debt.tag === "PAID") {
+      return (
+        <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="h-2.5 w-2.5" /> Paid {debt.repaidDate ? `on ${debt.repaidDate}` : ""}
+          {debt.overpaid > 0 ? ` · overpaid ${formatCurrency(debt.overpaid)}` : ""}
+        </span>
+      );
+    }
+    if (debt.tag === "PARTIAL") {
+      return (
+        <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
+          <HelpCircle className="h-2.5 w-2.5" /> Partially paid
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-600 dark:text-yellow-400">
+        <HelpCircle className="h-2.5 w-2.5" /> Unpaid
+      </span>
+    );
   };
 
   // --- LEDGER FILTERING & PAGINATION (MODAL) ---
@@ -571,10 +561,21 @@ export default function DebtsPage() {
                               </div>
                             </div>
                             <div className="text-right">
-                              <span className={`text-xs font-extrabold font-heading ${isLent ? "text-emerald-500" : "text-rose-500"}`}>
-                                {isLent ? "+" : "-"}{formatCurrency(debt.amount)}
-                              </span>
-                              <span className="text-[9px] text-muted-foreground block mt-0.5">{isLent ? "Lent" : "Borrowed"}</span>
+                              {debt.isOrphanRepayment ? (
+                                <>
+                                  <span className="text-xs font-extrabold font-heading text-muted-foreground">{formatCurrency(debt.amount)}</span>
+                                  <span className="text-[9px] text-muted-foreground block mt-0.5">Old repayment (not linked)</span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className={`text-xs font-extrabold font-heading ${isLent ? "text-emerald-500" : "text-rose-500"}`} data-testid="debt-remaining">
+                                    {formatCurrency(debt.remaining)}
+                                  </span>
+                                  <span className="text-[9px] text-muted-foreground block mt-0.5">
+                                    {isLent ? "They owe you" : "You owe"} · of {formatCurrency(debt.amount)}
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -595,7 +596,7 @@ export default function DebtsPage() {
                               {debt.dueDate && debt.status !== "COMPLETED" && (
                                 <span className="text-muted-foreground text-[9px]">Due: {debt.dueDate}</span>
                               )}
-                              {getStatusBadge(debt.status, debt.repaidDate)}
+                              {getStatusBadge(debt)}
                             </div>
                           </div>
                         </div>

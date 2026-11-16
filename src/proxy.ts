@@ -1,41 +1,30 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isJwtUnexpired, safeRedirectPath } from "@/lib/auth-token";
 
+// M4 (ARCHITECTURE 3.2): bảo vệ MỌI route trừ danh sách loại trừ trong `config.matcher` và "/" , "/login".
+// Chỉ đọc `exp` của JWT tại chỗ (không gọi mạng). Dữ liệu vẫn do RLS bảo vệ; API tự xác thực bằng getUser.
 export function proxy(request: NextRequest) {
-  const token = request.cookies.get("sb-access-token")?.value;
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+  const loggedIn = isJwtUnexpired(request.cookies.get("sb-access-token")?.value);
 
-  const isAuthRoute = pathname === "/login";
-  const isProtectedRoute =
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/transactions") ||
-    pathname.startsWith("/debts") ||
-    pathname.startsWith("/analytics");
+  if (pathname === "/") return NextResponse.next();
 
-  // 1. Redirect unauthenticated users away from protected routes
-  if (isProtectedRoute && !token) {
+  if (pathname === "/login") {
+    // Token hết hạn vẫn cho vào /login: trang login tự làm mới phiên (nếu còn) rồi quay về trang cũ.
+    if (!loggedIn) return NextResponse.next();
+    return NextResponse.redirect(new URL(safeRedirectPath(request.nextUrl.searchParams.get("redirect")), request.url));
+  }
+
+  if (!loggedIn) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.searchParams.set("redirect", pathname + search);
     return NextResponse.redirect(loginUrl);
   }
-
-  // 2. Redirect authenticated users away from auth routes to dashboard
-  if (isAuthRoute && token) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    "/((?!api|_next/static|_next/image|favicon.ico).*)",
-  ],
+  // Loại trừ: API (tự xác thực), file tĩnh của Next, favicon và mọi file có đuôi (ảnh, manifest…).
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)"],
 };

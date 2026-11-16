@@ -6,6 +6,61 @@
 
 ---
 
+## 2026-11-16: Báo cáo mốc M4 (siết đăng nhập)
+
+**Đã làm**
+- Mọi trang (trừ trang chủ và trang đăng nhập) đều yêu cầu đăng nhập, kể cả trang mới thêm sau này. Proxy kiểm hạn của token ngay tại chỗ, không làm chậm chuyển trang.
+- Hai API gọi AI (`/api/chat`, `/api/suggest-icon`) từ chối người chưa đăng nhập (401), nên người ngoài không xài được quota Gemini.
+- Quay lại app sau hơn 1 giờ (token hết hạn nhưng phiên vẫn còn) thì tự về đúng trang đang mở, không bị bắt đăng nhập lại.
+- Link đăng nhập không thể bị lợi dụng để chuyển sang trang ngoài.
+
+**Kết quả test**
+- Vitest 34/34 (có test cho kiểm hạn token và đường dẫn redirect). Build pass, lint 37 lỗi.
+- Đã viết 6 test Playwright A1-A5 (`e2e/auth.spec.ts`) nhưng **chưa chạy** (lý do ở báo cáo M3). Kịch bản thủ công T7-T9.
+
+**Reviewer:** **chưa chạy** cho M4 (anh muốn chốt nhanh). Sẽ gộp vào lượt review ở B2.
+
+**Quyết định mới:** `docs/DECISIONS.md` các dòng 2026-11-16 bắt đầu bằng "M4:".
+
+**Rủi ro còn lại**
+- Chưa có test tự động nào chạy được cho phần đăng nhập; dựa vào kịch bản thủ công.
+- Dev server từng hết RAM trong lúc chạy E2E (T9). Chưa rõ do máy hay do code; build production vẫn bình thường.
+
+## 2026-11-16: Báo cáo mốc M3 (nối giao diện và AI vào logic tiền mới)
+
+**Đã làm**
+- Mọi thao tác ghi tiền trên giao diện (thêm, sửa, xóa giao dịch; tạo ví; sửa số dư; trả nợ; thẻ AI) giờ đi qua các hàm DB của M2.
+  Giao diện không còn tự kiểm số dư hay tự ghi thẳng vào bảng. DB là nơi duy nhất quyết định đúng sai.
+- Lỗi từ DB hiện bằng câu tiếng Anh dễ hiểu, ví dụ: "Cash" doesn't have enough money. Only 50,000 VND left.
+- Màn Nợ: mỗi khoản hiện "còn X / gốc Y", các tag Unpaid / Partially paid / Paid (kèm "trả dư X") / Overdue. Tổng ở đầu trang tính theo số còn nợ.
+- Form trả nợ có ô chọn khoản nợ (mặc định khoản cũ nhất) và dòng xem trước tiền sẽ vào khoản nào.
+- Lịch sử giao dịch có dòng "Adjustment" (nhãn, icon, bộ lọc riêng). Sửa số dư ví thì có thêm ô ghi chú điều chỉnh.
+- Tổng thu/chi tháng ở Dashboard chỉ tính Thu và Chi (trước đây cộng cả cho vay và chuyển ví vào "chi").
+- AI: thẻ trả nợ chọn đúng khoản và đúng chiều ("Huy trả tôi 50k" là tiền vào), không có khoản phù hợp thì báo ngay trên thẻ và khóa Save.
+  "Nợ Bảo 30k tiền bánh mì" lưu thành chi tiêu + đi vay trên một thẻ, số dư ví không đổi (Q21). "Được bao" ghi đúng số tiền mình trả (Q22).
+
+**Kết quả test**
+- Vitest 34/34, pgTAP 163/163, build pass, lint 37 lỗi (mốc trước 39, không tăng).
+- Playwright: 12/12 pass **trước** khi sửa theo reviewer; sau khi sửa **chưa chạy lại được** (dev server hết RAM, rồi anh yêu cầu ngừng test bằng Docker). Thay bằng kịch bản thủ công T1-T6 trong `docs/bugs/test-sessions.md`.
+- E2E luồng tiền kiểm số dư thật trong DB ở **mọi bước**: điều chỉnh số dư 0 → 1.000.000, chi 200k, chuyển 300k sang ví khác,
+  cho vay 100k rồi nhận lại 30k + 70k (khoản nợ thành Paid), chi quá số dư bị chặn với câu báo dễ hiểu. Cuối mỗi luồng còn kiểm
+  "số dư = tổng giao dịch" cho mọi ví. D8 và Q21 chạy với Gemini giả lập.
+
+**Reviewer** (11 mục: 0 cao, 5 trung bình, 6 thấp)
+- Đã sửa: #1 bật cờ thẻ tín dụng và nhập số âm trong cùng một lần lưu bị báo "không đủ tiền" (giờ đổi cờ trước); #2 ví thường đang âm
+  bị giấu dấu trừ và có thể ghi điều chỉnh sai gấp đôi; #4 lỗi thô (kể cả phản hồi của Gemini) lộ ra giao diện; #5 AI trả ngày hẹn sai
+  định dạng làm thẻ không lưu được; #7 AI có thể ghi vào ví ẩn trùng tên; #8 thẻ AI 0đ vẫn bấm Save được. Có test cho #4, #5.
+- Chưa sửa, ghi vào BUG-LIST: #3 mất phản hồi khi mạng yếu rồi bấm Lưu lại thì ghi 2 lần (**BUG-015**, cần đổi DB nên sẽ hỏi ở cuối B2;
+  tạm thời câu báo lỗi mạng nhắc kiểm tra lịch sử trước khi lưu lại); #1 phần gốc (BUG-016); #6, #9, #10, #11 (BUG-017 đến BUG-020).
+
+**Quyết định mới:** `docs/DECISIONS.md`, các dòng 2026-11-15 từ "Mọi thao tác ghi tiền ở giao diện đi qua src/lib/money.ts" và dòng 2026-11-16 "Sửa theo reviewer M3".
+
+**Câu hỏi cần anh trả lời:** không có lúc này. BUG-015 và BUG-016 (đổi DB) sẽ nằm trong danh sách hỏi gộp ở cuối B2.
+
+**Rủi ro còn lại**
+- BUG-015: mạng yếu có thể làm ghi trùng nếu bấm Lưu lại mà không kiểm tra lịch sử.
+- Hai dòng của ca trả hộ không gắn với nhau; xóa một dòng thì dòng kia vẫn còn (BUG-017).
+
 ## 2026-11-15: Báo cáo mốc M2 (logic tiền trong DB)
 
 **Đã làm**

@@ -2,14 +2,15 @@
 
 Màn hình: `/dashboard`. Code: `src/app/(main)/dashboard/page.tsx`
 
-## Hiện trạng (đọc từ code ngày 2026-11-14)
+## Hiện trạng (cập nhật sau M3, ngày 2026-11-16)
 
 ### Dashboard
 - **Tổng tài sản (Net Worth)** = tổng số dư của các ví **không ẩn**. Ví thẻ tín dụng đang âm thì làm giảm tổng.
 - **Danh sách ví**: cuộn ngang trên mobile, lưới 2 cột trên PC.
   Ví ẩn hoặc ví đang che số dư thì hiện `****` thay cho số dư.
 - **Bấm vào thẻ ví sẽ mở form sửa ví** (bottom sheet trên mobile, modal trên PC). Nút "Manage" đã bỏ (bản v1.1).
-- **Giao dịch gần đây**: 5 giao dịch mới nhất, có hiện ghi chú.
+- **Giao dịch gần đây**: 5 giao dịch mới nhất, có hiện ghi chú. Dấu +/− tính giống hàm DB `tx_effect`.
+- **Tổng thu/chi tháng** chỉ tính INCOME và EXPENSE (không tính cho vay, chuyển ví, điều chỉnh).
 - **Nút FAB** góc dưới phải: chuyển nhanh sang AI Assistant.
 
 ### Ví
@@ -19,9 +20,10 @@ Màn hình: `/dashboard`. Code: `src/app/(main)/dashboard/page.tsx`
 | `is_credit_card` | Thẻ tín dụng: **được phép âm**, bắt đầu từ 0 và âm dần theo chi tiêu. Trả thẻ là một giao dịch TRANSFER từ ví khác sang. Trả dư thì số dư dương và vẫn tính vào tổng tài sản |
 | `is_hidden` | Ví ẩn (sổ tiết kiệm, quỹ riêng): không tính vào tổng tài sản, **không xuất hiện khi chọn ví để tạo giao dịch** |
 | `is_balance_masked` | Che số dư thành `****` |
-| `balance` | Do trigger DB tự cập nhật theo giao dịch. **Người dùng cũng sửa trực tiếp được** trong form sửa ví (bản v1.1) |
+| `balance` | Do trigger DB tự cập nhật theo giao dịch. Client **không có quyền** ghi cột này. Sửa số dư trong form ví thì app tạo giao dịch `ADJUSTMENT` (hàm `adjust_wallet_balance`, có ô "Adjustment note") rồi mới lưu tên/cờ |
 
-- Ví thường không được âm. Hiện chỉ chặn ở client, xem `docs/OPEN-QUESTIONS.md` Q5.
+- Ví thường không được âm: **DB chặn** (`INSUFFICIENT_BALANCE`). Bật/tắt cờ thẻ tín dụng khi ví đang âm bị chặn (`CREDIT_FLAG_NEGATIVE`).
+- Tạo ví mới qua hàm `create_wallet` (số dư ban đầu ghi thành một dòng ADJUSTMENT trong cùng transaction).
 - Khi đăng ký tài khoản mới, hệ thống tự tạo ví "Ví tiền mặt" (số dư 0).
 
 ## Spec: điều chỉnh số dư bằng giao dịch (ĐÃ DUYỆT 2026-11-15)
@@ -55,6 +57,6 @@ pgTAP: điều chỉnh tăng, điều chỉnh giảm, điều chỉnh ví thư�
 tắt cờ thẻ tín dụng khi âm bị từ chối. E2E: sửa số dư trên giao diện thì thấy dòng Adjustment trong lịch sử.
 
 ## Vấn đề đã biết
-- Sửa số dư trực tiếp không để lại dấu vết và làm lệch lịch sử số dư. Xem OPEN-QUESTIONS Q3.
+- ~~Sửa số dư trực tiếp không để lại dấu vết~~: đã sửa ở M2/M3, giờ tạo giao dịch ADJUSTMENT (Q3).
 - Sau khi tạo giao dịch, Dashboard không cập nhật ngay (có độ trễ nhẹ). Ghi nhận ở vòng test 4, chưa sửa.
 - Page dài khoảng 1.100 dòng, gộp cả UI, form và truy vấn. Nên tách ra khi đại tu.

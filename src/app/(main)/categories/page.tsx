@@ -19,7 +19,7 @@ import {
   Edit2,
   Trash2
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { authHeaders, supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
 import { Select } from "@/components/ui/select";
 import { customToast } from "@/components/ui/custom-toast";
@@ -183,7 +183,7 @@ export default function CategoriesPage() {
     try {
       const res = await fetch("/api/suggest-icon", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ categoryName: newCategoryName.trim() })
       });
       if (res.ok) {

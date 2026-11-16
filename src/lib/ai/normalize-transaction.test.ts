@@ -44,6 +44,28 @@ describe("validateAndNormalize", () => {
     }
   });
 
+  it("due_date: chỉ giữ YYYY-MM-DD có thật (reviewer M3 #5)", () => {
+    const d = (due_date: unknown) => norm({ type: "DEBT_LENT", amount: 1, wallet: "Cash", partner: "Huy", description: "x", due_date }).due_date;
+    expect(d("2026-11-30")).toBe("2026-11-30");
+    for (const bad of ["cuối tuần sau", "null", "2026-02-30", "2026-13-01", "30/11/2026", ""]) expect(d(bad)).toBeNull();
+  });
+
+  it("trả nợ: giữ chiều trả hợp lệ, bỏ giá trị lạ", () => {
+    expect(norm({ type: "DEBT_REPAYMENT", amount: 1, wallet: "Cash", partner: "huy", repayment_direction: "THEY_PAY_ME", description: "x" }))
+      .toMatchObject({ repayment_direction: "THEY_PAY_ME", partner: "Huy" });
+    expect(norm({ type: "DEBT_REPAYMENT", amount: 1, wallet: "Cash", partner: "huy", repayment_direction: "SIDEWAYS", description: "x" }).repayment_direction)
+      .toBeNull();
+    expect(norm({ type: "EXPENSE", amount: 1, wallet: "Cash", repayment_direction: "I_PAY_THEM", description: "x" }).repayment_direction).toBeNull();
+  });
+
+  it("Q21: chi tiêu do người khác trả hộ giữ đối tác; thiếu đối tác thì không tính là trả hộ", () => {
+    expect(norm({ type: "EXPENSE", amount: 30000, wallet: "Cash", category: "Ăn uống", partner: "bảo", paid_on_behalf: true, description: "Bánh mì" }))
+      .toMatchObject({ type: "EXPENSE", paid_on_behalf: true, partner: "Bảo", category: "Ăn uống" });
+    expect(norm({ type: "EXPENSE", amount: 30000, wallet: "Cash", paid_on_behalf: true, description: "Bánh mì" }))
+      .toMatchObject({ paid_on_behalf: false, partner: null });
+    expect(norm({ type: "EXPENSE", amount: 1, wallet: "Cash", partner: "bảo", description: "x" }).partner).toBeNull();
+  });
+
   it("HIỆN TẠI (BUG-007): số tiền không hợp lệ bị đổi thành 0 thay vì báo lỗi", () => {
     expect(norm({ type: "EXPENSE", amount: "abc", wallet: "Cash", description: "x" }).amount).toBe(0);
     expect(norm({ type: "EXPENSE", amount: -5, wallet: "Cash", description: "x" }).amount).toBe(0);

@@ -2,7 +2,7 @@
 
 Màn hình: `/transactions`, tab **History**. Code: `src/app/(main)/transactions/page.tsx` (khoảng 2.170 dòng, gộp chung với tab AI).
 
-## Hiện trạng (đọc từ code ngày 2026-11-14)
+## Hiện trạng (cập nhật sau M3, ngày 2026-11-16)
 
 ### Các loại giao dịch và ảnh hưởng tới số dư
 | Loại | Ý nghĩa | Ví nguồn | Ví đích |
@@ -12,11 +12,12 @@ Màn hình: `/transactions`, tab **History**. Code: `src/app/(main)/transactions
 | `TRANSFER` | Chuyển giữa 2 ví của mình (kể cả trả thẻ tín dụng) | − số tiền | + số tiền |
 | `DEBT_LENT` | Cho người khác vay | − số tiền | |
 | `DEBT_BORROWED` | Mình đi vay | + số tiền | |
-| `DEBT_REPAYMENT` | Trả nợ (mình trả hoặc người ta trả mình) | ± tùy hướng, xem `debts.md` | |
+| `DEBT_REPAYMENT` | Trả nợ (mình trả hoặc người ta trả mình) | ± theo cột `direction` lưu sẵn, lấy từ khoản nợ gốc (xem `debts.md`) | |
+| `ADJUSTMENT` | Điều chỉnh số dư ví (tạo từ form sửa ví, không tạo từ form giao dịch) | ± theo `direction` | |
 
 - `amount` luôn là số dương. Dấu cộng/trừ do loại giao dịch quyết định.
 - Số dư ví do **trigger DB** cập nhật khi thêm, sửa, xóa. Mỗi giao dịch lưu thêm "số dư ví sau giao dịch" để hiện trong lịch sử.
-- `status`: `PENDING` (nợ chưa trả) hoặc `COMPLETED`.
+- `status`: `PENDING` (nợ chưa trả hết) hoặc `COMPLETED`. Do trigger DB tính, client gửi lên cũng bị bỏ qua.
 - `source`: `manual` (ghi tay hoặc qua AI) hay `notification` (đồng bộ ngân hàng).
 
 ### Ghi tay
@@ -25,13 +26,18 @@ Màn hình: `/transactions`, tab **History**. Code: `src/app/(main)/transactions
   Đối tác nợ (với các loại nợ), Ngày hẹn trả (chỉ với cho vay/đi vay, không bắt buộc), Ghi chú (không bắt buộc).
 - Bấm vào một giao dịch trong lịch sử sẽ mở lại form với dữ liệu cũ để sửa hoặc xóa.
 - Validate bằng Zod + react-hook-form.
-- Kiểm tra số dư âm (ví thường) và số dư không đủ khi chuyển ví được làm **ở client** trước khi lưu.
+- Lưu và xóa đi qua hàm DB `save_transaction` / `delete_transaction` (gọi từ `src/lib/money.ts`), **không** ghi thẳng vào bảng.
+  Client không tự kiểm số dư nữa: DB chặn ví thường bị âm (chỉ khi thao tác làm giảm ví, Q14) và lỗi hiện bằng toast tiếng Anh dễ hiểu.
+- Loại Trả nợ: có ô **Debt to repay** (mặc định khoản cũ nhất còn nợ của đối tác) và dòng xem trước cách chia tiền vào các khoản.
+- Chọn "+ Add New Partner" rồi gõ tên thì đối tác được tạo cùng lúc với giao dịch, không hỏi lại.
+- Bấm vào dòng Adjustment trong lịch sử chỉ cho xóa; muốn sửa số dư thì sửa ở thẻ ví.
 
 ### Lịch sử và bộ lọc
 - Có phân trang.
 - Bộ lọc: ví, loại giao dịch, danh mục, khoảng ngày, đối tác nợ.
 - Bộ lọc **đối tác nợ chỉ hiện** khi loại giao dịch đang chọn là DEBT_LENT, DEBT_BORROWED hoặc DEBT_REPAYMENT.
-- Có cột số dư sau giao dịch (commit gần nhất).
+- Có cột số dư sau giao dịch. Dấu +/− của mỗi dòng tính giống hệt hàm DB `tx_effect`.
+- Bộ lọc loại giao dịch có thêm **Adjustment**; dòng điều chỉnh có nhãn và icon riêng.
 
 ## Spec: đại tu logic tiền (ĐÃ DUYỆT 2026-11-15)
 Dựa trên ARCHITECTURE 2.2 (Q3, Q4, Q5 = A).
@@ -77,8 +83,7 @@ T7 `source = notification` được phép âm · T8 tạo đối tác mới và 
 T9 "số dư sau giao dịch" khớp số dư thật sau mọi thao tác trên · T10 client UPDATE `wallets.balance` bị từ chối.
 
 ## Vấn đề đã biết
-- Kiểm tra số dư chỉ ở client: hai thao tác đồng thời hoặc đồng bộ ngân hàng có thể vượt qua. Xem OPEN-QUESTIONS Q5.
-- Các thao tác nhiều bước (tạo đối tác rồi tạo giao dịch, tạo trả nợ rồi cập nhật nợ gốc) chạy thành nhiều lệnh riêng
-  từ client, không atomic. Xem Q4.
-- Tính lại "số dư sau giao dịch" duyệt **toàn bộ** giao dịch của ví mỗi lần ghi, nên sẽ chậm dần khi dữ liệu nhiều.
+- ~~Kiểm tra số dư chỉ ở client~~: đã sửa ở M2/M3, DB chặn.
+- ~~Thao tác nhiều bước không atomic~~: đã sửa ở M2/M3, mọi lần lưu là một hàm DB.
+- Tính lại "số dư sau giao dịch" vẫn quét toàn bộ giao dịch của ví (một câu UPDATE, chỉ ghi dòng đổi), sẽ chậm dần khi dữ liệu rất nhiều.
 - Thứ tự lịch sử dựa vào `created_at`, mà ghi tay thì không chọn được ngày giao dịch khác ngày tạo (cần xác nhận lại khi viết spec).
