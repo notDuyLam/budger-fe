@@ -56,6 +56,17 @@ Dựa trên Q3 = A, ARCHITECTURE 2.2.
 pgTAP: điều chỉnh tăng, điều chỉnh giảm, điều chỉnh ví thường về số âm bị từ chối, tạo ví kèm số dư ban đầu,
 tắt cờ thẻ tín dụng khi âm bị từ chối. E2E: sửa số dư trên giao diện thì thấy dòng Adjustment trong lịch sử.
 
+## Spec: nhắc cập nhật số dư ví sinh lời (ĐÃ DUYỆT 2026-12-07)
+1. **Input**: trong form sửa ví, bật công tắc "Earns Interest" (ví dụ ví sinh lời ZaloPay).
+2. **Output**: quá **30 ngày** kể từ lần cập nhật số dư gần nhất thì thẻ ví trên Dashboard có nhãn vàng "Update balance".
+   Bấm thẻ là mở form sửa ví như thường. Sửa số dư (tạo ADJUSTMENT) thì nhãn biến mất, đếm lại từ đầu.
+3. **Ràng buộc**: "lần cập nhật gần nhất" = giao dịch ADJUSTMENT mới nhất của ví, hoặc giao dịch đồng bộ ngân hàng (`source = notification`)
+   khi tính năng đó có; chưa có lần nào thì tính từ ngày tạo ví. Cờ lưu ở cột `wallets.is_interest_bearing` (migration `20261207120000`).
+   30 ngày cố định trong code (`BALANCE_SYNC_REMINDER_DAYS`).
+4. **Điều không được làm**: không dùng popup chặn màn hình; không tự sửa số dư.
+- Chưa làm: bật cờ ngay lúc tạo ví (hiện bật trong form sửa ví).
+- Kiểm: Vitest `isBalanceSyncDue`; E2E `e2e/features-1207.spec.ts` "Ví sinh lời".
+
 ## Vấn đề đã biết
 - ~~Sửa số dư trực tiếp không để lại dấu vết~~: đã sửa ở M2/M3, giờ tạo giao dịch ADJUSTMENT (Q3).
 - Sau khi tạo giao dịch, Dashboard không cập nhật ngay (có độ trễ nhẹ). Ghi nhận ở vòng test 4, chưa sửa.

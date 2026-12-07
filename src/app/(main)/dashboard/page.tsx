@@ -29,7 +29,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
 import Portal from "@/components/shared/Portal";
 import { MoneyInput } from "@/components/ui/money-input";
-import { createWallet, adjustWalletBalance, saveTransactions, describeMoneyError, isReportable, txWalletEffect } from "@/lib/money";
+import { createWallet, adjustWalletBalance, saveTransactions, describeMoneyError, isReportable, txWalletEffect, isBalanceSyncDue } from "@/lib/money";
 import { Select } from "@/components/ui/select";
 import { z } from "zod";
 import { customToast } from "@/components/ui/custom-toast";
@@ -41,6 +41,7 @@ interface Wallet {
   is_credit_card?: boolean;
   is_hidden?: boolean;
   is_balance_masked?: boolean;
+  is_interest_bearing?: boolean;
   color?: string | null;
   icon?: string | null;
   created_at: string;
@@ -94,6 +95,9 @@ export default function Dashboard() {
   const [isCreditCard, setIsCreditCard] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
   const [isBalanceMasked, setIsBalanceMasked] = useState(false);
+  const [isInterestBearing, setIsInterestBearing] = useState(false);
+  // Ví sinh lời: id ví → lần cập nhật số dư gần nhất (ADJUSTMENT hoặc giao dịch đồng bộ ngân hàng)
+  const [lastBalanceSync, setLastBalanceSync] = useState<Record<string, string>>({});
   const [selectedColor, setSelectedColor] = useState("from-emerald-500 to-teal-600");
   const [selectedIcon, setSelectedIcon] = useState("Wallet");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -118,6 +122,20 @@ export default function Dashboard() {
 
       if (walletsErr) throw walletsErr;
       setWallets(walletsData || []);
+
+      // 1b. Ví sinh lời: tìm lần cập nhật số dư gần nhất để nhắc sau 30 ngày
+      const interestIds = (walletsData || []).filter((w: Wallet) => w.is_interest_bearing).map((w: Wallet) => w.id);
+      const syncMap: Record<string, string> = {};
+      if (interestIds.length > 0) {
+        const { data: syncRows } = await supabase
+          .from("transactions")
+          .select("wallet_id, created_at")
+          .in("wallet_id", interestIds)
+          .or("type.eq.ADJUSTMENT,source.eq.notification")
+          .order("created_at", { ascending: false });
+        for (const r of syncRows || []) syncMap[r.wallet_id] ??= r.created_at;
+      }
+      setLastBalanceSync(syncMap);
 
       // 2. Fetch Recent 5 Transactions (joining wallet & category name)
       const { data: txsData, error: txsErr } = await supabase
@@ -322,6 +340,7 @@ export default function Dashboard() {
             is_credit_card: isCreditCard,
             is_hidden: isHidden,
             is_balance_masked: isBalanceMasked,
+            is_interest_bearing: isInterestBearing,
             color: selectedColor,
             icon: selectedIcon
           })
@@ -478,6 +497,7 @@ export default function Dashboard() {
                         setIsCreditCard(wallet.is_credit_card || false);
                         setIsHidden(wallet.is_hidden || false);
                         setIsBalanceMasked(wallet.is_balance_masked || false);
+                        setIsInterestBearing(wallet.is_interest_bearing || false);
                         setSelectedColor(wallet.color || "from-emerald-500 to-teal-600");
                         setSelectedIcon(wallet.icon || "Wallet");
                         setErrors({});
@@ -493,6 +513,15 @@ export default function Dashboard() {
                           {wallet.is_hidden && <EyeOff className="h-2.5 w-2.5 text-white/80" />}
                           {wallet.is_credit_card && !wallet.is_hidden && <CreditCard className="h-2.5 w-2.5 text-white/70" />}
                         </span>
+                        {wallet.is_interest_bearing && isBalanceSyncDue(lastBalanceSync[wallet.id] || wallet.created_at) && (
+                          <span
+                            data-testid={`wallet-sync-due-${wallet.name}`}
+                            title="It's been over 30 days. Tap to update the real balance."
+                            className="absolute bottom-2 right-2 text-[8px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded-full shadow"
+                          >
+                            Update balance
+                          </span>
+                        )}
                         <WalletIconComponent className="h-4 w-4 text-white/80" />
                       </div>
 
@@ -694,7 +723,6 @@ export default function Dashboard() {
                 <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Wallet Name</label>
                 <input
                   type="text"
-                  required
                   value={walletName}
                   onChange={(e) => setWalletName(e.target.value)}
                   placeholder="e.g. Cash, Techcombank, Momo"
@@ -821,6 +849,7 @@ export default function Dashboard() {
                         setIsCreditCard(selected.is_credit_card || false);
                         setIsHidden(selected.is_hidden || false);
                         setIsBalanceMasked(selected.is_balance_masked || false);
+                        setIsInterestBearing(selected.is_interest_bearing || false);
                         setSelectedColor(selected.color || "from-emerald-500 to-teal-600");
                         setSelectedIcon(selected.icon || "Wallet");
                         setErrors({});
@@ -879,6 +908,29 @@ export default function Dashboard() {
                         <EyeOff className="h-3 w-3" /> Mask Balance
                       </span>
                       <span className="text-[7px] text-muted-foreground">Hide balance amount with ••••••</span>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Interest-bearing Toggle: nhắc cập nhật số dư sau 30 ngày */}
+                <div className="flex items-center justify-between p-3 rounded-xl bg-background border border-border">
+                  <label className="flex items-center gap-3 cursor-pointer w-full">
+                    <div className="relative">
+                      <input
+                        type="checkbox"
+                        className="sr-only peer"
+                        data-testid="wallet-interest-toggle"
+                        checked={isInterestBearing}
+                        onChange={(e) => setIsInterestBearing(e.target.checked)}
+                      />
+                      <div className="w-8 h-4.5 rounded-full border border-border bg-muted peer-checked:bg-emerald-500 peer-checked:border-emerald-500 transition-all" />
+                      <div className="absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-3.5" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold flex items-center gap-1">
+                        <TrendingUp className="h-3 w-3" /> Earns Interest
+                      </span>
+                      <span className="text-[7px] text-muted-foreground">Remind me to update the balance every 30 days</span>
                     </div>
                   </label>
                 </div>

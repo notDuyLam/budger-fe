@@ -3,7 +3,6 @@ import { expect, test } from "./fixtures";
 import { login, newUser, openTxForm, userClient } from "./money-helpers";
 
 test("BUG-021: quay lại tab không làm form giao dịch đang mở đổi ví", async ({ page }) => {
-  test.fail(true, "BUG-021 chưa sửa");
   const u = await newUser("bug021");
   const c = await userClient(u);
   await c.rpc("create_wallet", { p_name: "Bank" });

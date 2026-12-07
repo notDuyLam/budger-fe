@@ -48,7 +48,8 @@ test("chi, chuyển ví, cho vay rồi trả 2 lần, điều chỉnh số dư, 
   // 4. Cho Lan (đối tác mới) vay 100.000
   await openTxForm(page, "Lent");
   await fillAmountAndDescription(page, "100000", "Cho Lan vay");
-  await page.getByTestId("tx-partner").selectOption("NEW");
+  await page.getByTestId("tx-partner").click();
+  await page.getByRole("button", { name: "+ Add New Partner..." }).click();
   await page.locator('input[name="newPartnerName"]').fill("Lan");
   await saveTxForm(page);
   await expectBalance(u.id, CASH, 400_000);
@@ -56,7 +57,8 @@ test("chi, chuyển ví, cho vay rồi trả 2 lần, điều chỉnh số dư, 
   // 5. Lan trả 30.000 rồi 70.000 (khoản nợ được chọn sẵn là khoản cũ nhất)
   for (const [amount, expected] of [["30000", 430_000], ["70000", 500_000]] as const) {
     await openTxForm(page, "Repayment");
-    await page.getByTestId("tx-partner").selectOption({ label: "Lan" });
+    await page.getByTestId("tx-partner").click();
+    await page.getByRole("button", { name: "Lan", exact: true }).last().click();
     await expect(page.getByTestId("repay-debt-select")).toBeVisible();
     await fillAmountAndDescription(page, amount, "Lan trả nợ");
     await saveTxForm(page);
@@ -67,7 +69,7 @@ test("chi, chuyển ví, cho vay rồi trả 2 lần, điều chỉnh số dư, 
 
   // 6. Chi quá số dư: DB từ chối, giao diện báo lỗi dễ hiểu, số dư không đổi
   await openTxForm(page, "Expense");
-  await fillAmountAndDescription(page, "9999999", "Quá tay");
+  await fillAmountAndDescription(page, "4999999", "Quá tay"); // dưới ngưỡng 5 triệu để không gặp hộp hỏi lại giao dịch lớn
   await saveTxForm(page);
   await expect(page.getByText(/doesn't have enough money/)).toBeVisible();
   await expectBalance(u.id, CASH, 500_000);

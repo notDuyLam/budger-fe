@@ -17,9 +17,10 @@ interface SelectProps {
   className?: string;
   /** data-testid cho nút mở danh sách (dùng trong E2E) */
   testId?: string;
+  disabled?: boolean;
 }
 
-export function Select({ value, onValueChange, options, placeholder = "Select...", className = "", testId }: SelectProps) {
+export function Select({ value, onValueChange, options, placeholder = "Select...", className = "", testId, disabled = false }: SelectProps) {
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
@@ -40,8 +41,9 @@ export function Select({ value, onValueChange, options, placeholder = "Select...
       <button
         type="button"
         data-testid={testId}
+        disabled={disabled}
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between bg-background border border-border rounded-xl p-2.5 text-xs text-foreground font-semibold focus:outline-none focus:border-emerald-500/40 hover:bg-accent/30 transition-colors cursor-pointer text-left"
+        className="disabled:opacity-70 disabled:cursor-not-allowed w-full flex items-center justify-between bg-background border border-border rounded-xl p-2.5 text-xs text-foreground font-semibold focus:outline-none focus:border-emerald-500/40 hover:bg-accent/30 transition-colors cursor-pointer text-left"
       >
         <span className="truncate flex items-center gap-1.5">
           {selectedOption?.icon && <selectedOption.icon className="h-3.5 w-3.5 text-muted-foreground" />}

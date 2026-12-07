@@ -82,6 +82,16 @@ T4 ví thường âm thì bị từ chối và không có gì thay đổi · T5 
 T7 `source = notification` được phép âm · T8 tạo đối tác mới và giao dịch thành công cả hai, hoặc thất bại cả hai ·
 T9 "số dư sau giao dịch" khớp số dư thật sau mọi thao tác trên · T10 client UPDATE `wallets.balance` bị từ chối.
 
+## Spec: hỏi lại giao dịch lớn (ĐÃ DUYỆT 2026-12-07)
+1. **Input**: lưu một giao dịch từ form tay hoặc từ thẻ AI.
+2. **Output**: số tiền **trên 5.000.000đ** thì hiện hộp "Large transaction": số tiền viết to, câu hỏi theo loại
+   ("Did you really spend this amount from "Credit Card"?") và lời nhắc kiểm số 0. "Yes, it's real" thì lưu; "No, go back" thì không lưu,
+   form vẫn mở để sửa. Với thẻ AI, hộp này hiện trước hộp "tạo đối tác mới".
+3. **Ràng buộc**: áp dụng cho Chi, Thu, Cho vay, Đi vay, Trả nợ. Đúng 5.000.000đ thì không hỏi. Sửa giao dịch cũ chỉ hỏi khi số tiền đổi.
+   Ngưỡng cố định trong code (`LARGE_TX_THRESHOLD`, `src/lib/money.ts`), chưa có phần cài đặt.
+4. **Điều không được làm**: không hỏi với Chuyển ví và Điều chỉnh số dư; không tự lưu khi người dùng chưa bấm "Yes".
+- Kiểm: Vitest `needsLargeConfirm`; E2E `e2e/features-1207.spec.ts` (form, chuyển ví, đúng ngưỡng, thẻ AI 100 tỷ).
+
 ## Vấn đề đã biết
 - ~~Kiểm tra số dư chỉ ở client~~: đã sửa ở M2/M3, DB chặn.
 - ~~Thao tác nhiều bước không atomic~~: đã sửa ở M2/M3, mọi lần lưu là một hàm DB.

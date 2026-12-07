@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     const { message, wallets, categories, partners = [] } = body;
 
     if (!message) {
-      return NextResponse.json({ error: "Message is required" }, { status: 400 });
+      return NextResponse.json({ error: "Message is required", code: "EMPTY" }, { status: 400 });
     }
 
     // Parse API keys
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     if (apiKeys.length === 0) {
       console.error("[Gemini API Error] GEMINI_API_KEY is not configured in environment variables.");
       return NextResponse.json(
-        { error: "Gemini API key(s) not configured on the server." },
+        { error: "Gemini API key(s) not configured on the server.", code: "NOT_CONFIGURED" },
         { status: 500 }
       );
     }
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     // Chi tiết (kể cả phản hồi của Gemini) chỉ ở log server; người dùng nhận câu ngắn, dễ hiểu (reviewer M3 #4).
     const busy = /429|quota|RESOURCE_EXHAUSTED/i.test(String(error?.message || ""));
     return NextResponse.json(
-      { error: busy ? "The AI is busy right now. Please try again in a minute." : "The AI couldn't read this. Please try again or rephrase." },
+      { error: busy ? "The AI is busy right now. Please try again in a minute." : "The AI couldn't read this. Please try again or rephrase.", code: busy ? "BUSY" : "UNREADABLE" },
       { status: 500 }
     );
   }

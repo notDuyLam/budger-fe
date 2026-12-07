@@ -41,7 +41,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
-          setUser(session.user);
+          setUser(prev => (prev?.id === session.user.id ? prev : session.user));
           // Set access token cookie
           document.cookie = `sb-access-token=${session.access_token}; path=/; max-age=604800; SameSite=Lax; Secure`;
           // M4: proxy đưa về /login khi access token hết hạn; getSession đã tự làm mới phiên nên quay lại trang cũ luôn.
@@ -66,7 +66,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       // Only update user state and redirect on true sign-in/sign-out events
       if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
         if (session) {
-          setUser(session.user);
+          // BUG-021: Supabase phát SIGNED_IN mỗi lần tab hiện lại, kèm object user mới. Giữ object cũ nếu vẫn là người đó,
+          // để các trang (useEffect phụ thuộc user) không tải lại và không đặt lại form đang nhập.
+          setUser(prev => (prev?.id === session.user.id ? prev : session.user));
           document.cookie = `sb-access-token=${session.access_token}; path=/; max-age=604800; SameSite=Lax; Secure`;
         }
         setLoading(false);

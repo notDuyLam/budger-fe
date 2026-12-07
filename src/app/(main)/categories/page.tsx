@@ -186,15 +186,18 @@ export default function CategoriesPage() {
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ categoryName: newCategoryName.trim() })
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.icon) {
-          setNewCategoryIcon(data.icon);
-          customToast.success(`AI suggested: ${data.icon}`);
-        }
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      if (data?.icon) {
+        setNewCategoryIcon(data.icon);
+        customToast.success(`AI suggested: ${data.icon}`);
+      } else {
+        customToast.error(res.status === 401
+          ? "Your session has expired. Please refresh the page."
+          : "Couldn't suggest an icon right now. Please pick one yourself or try again later.");
       }
     } catch (err) {
       console.error("Error suggesting icon:", err);
+      customToast.error("Can't reach the AI. Check your internet connection, or pick an icon yourself.");
     } finally {
       setSuggestingIcon(false);
     }

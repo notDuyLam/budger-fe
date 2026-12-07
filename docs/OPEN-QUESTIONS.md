@@ -7,7 +7,9 @@
 
 ## Đang chờ
 
-_Không có câu nào đang chờ._
+| # | Câu hỏi | Đề xuất | Mặc định tạm | Ảnh hưởng |
+|---|---|---|---|---|
+| Q23 | Chạy migration ví sinh lời (`20261207120000`) lên production lúc nào? | **A (đề xuất):** chạy cùng đợt triển khai đại tu (sau nghiệm thu, sau khi sao lưu). Production đang chạy code `main`, chưa có giao diện của tính năng này, chạy sớm không được gì. `db push` lúc này sẽ đẩy luôn cả logic tiền M2 lên production đang chạy code cũ, làm app thật lỗi. **B:** chạy riêng 3 dòng SQL ngay trong SQL Editor của Supabase production (vô hại, nhưng lệch lịch sử migration, lúc triển khai phải `migration repair`) | Đã chạy trên staging; production chưa | Chỉ thời điểm có cột trên production |
 
 ---
 

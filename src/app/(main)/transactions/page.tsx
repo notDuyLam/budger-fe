@@ -18,7 +18,6 @@ import {
   TrendingUp,
   ShoppingBag,
   UserCheck,
-  ChevronDown,
   Plus,
   Loader2,
   Trash2,
@@ -40,7 +39,8 @@ import {
   Gift,
   HelpCircle,
   CreditCard,
-  ArrowLeftRight
+  ArrowLeftRight,
+  AlertTriangle
 } from "lucide-react";
 import { authHeaders, supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
@@ -49,6 +49,7 @@ import { Select } from "@/components/ui/select";
 import { MoneyInput } from "@/components/ui/money-input";
 import { z } from "zod";
 import { customToast } from "@/components/ui/custom-toast";
+import { aiErrorMessage } from "@/lib/ai/error-message";
 import {
   saveTransactions,
   deleteTransaction,
@@ -59,6 +60,7 @@ import {
   pickOldestOpenDebt,
   paidOnBehalfRows,
   parseVndInput,
+  needsLargeConfirm,
   type SaveRow,
   type RepaymentDirection,
 } from "@/lib/money";
@@ -283,6 +285,13 @@ function TransactionsContent() {
     onConfirm: () => Promise<void>;
     onCancel: () => void;
   } | null>(null);
+  // Hỏi lại trước khi lưu giao dịch lớn (needsLargeConfirm), dùng chung cho form tay và thẻ AI.
+  const [largeConfirm, setLargeConfirm] = useState<{
+    type: string;
+    amount: number;
+    walletName: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
   // Xem trước cách chia một lần trả (Q11), lấy từ hàm DB plan_repayment
   const [repayPreview, setRepayPreview] = useState<{ debt_id: string; amount: number }[] | null>(null);
 
@@ -357,9 +366,9 @@ function TransactionsContent() {
     return `${monday.getFullYear()}-W${String(weekNum).padStart(2, "0")}`;
   };
 
-  const [selectedHistoryDay, setSelectedHistoryDay] = useState(new Date().toISOString().split("T")[0]);
+  const [selectedHistoryDay, setSelectedHistoryDay] = useState(new Date().toLocaleDateString("en-CA")); // BUG-023: ngày theo giờ máy (en-CA = YYYY-MM-DD), không theo UTC
   const [selectedHistoryWeek, setSelectedHistoryWeek] = useState(getInitialWeekStr());
-  const [selectedHistoryMonth, setSelectedHistoryMonth] = useState(new Date().toISOString().substring(0, 7));
+  const [selectedHistoryMonth, setSelectedHistoryMonth] = useState(new Date().toLocaleDateString("en-CA").substring(0, 7));
   const [selectedHistoryYear, setSelectedHistoryYear] = useState(new Date().getFullYear());
 
   // Load URL Filter Redirects & Initial Data
@@ -475,6 +484,17 @@ function TransactionsContent() {
     }
   };
 
+  const largeConfirmQuestion = (type: string, walletName: string) => {
+    const w = walletName ? ` ${type === "INCOME" || type === "DEBT_BORROWED" ? "into" : "from"} "${walletName}"` : "";
+    switch (type) {
+      case "INCOME": return `Did you really receive this amount${w}?`;
+      case "DEBT_LENT": return `Did you really lend this amount${w}?`;
+      case "DEBT_BORROWED": return `Did you really borrow this amount${w}?`;
+      case "DEBT_REPAYMENT": return `Is this repayment really this amount${walletName ? ` (wallet "${walletName}")` : ""}?`;
+      default: return `Did you really spend this amount${w}?`;
+    }
+  };
+
   const formatCurrency = (val: number) => {
     return val.toLocaleString("en-US") + " VND";
   };
@@ -570,17 +590,26 @@ function TransactionsContent() {
       note: data.note?.trim() || null,
     };
 
-    setSubmitting(true);
-    try {
-      await saveTransactions(supabase, [row]);
-      setIsFormOpen(false);
-      await refreshAfterWrite();
-      customToast.success(editingTx ? "Transaction updated!" : "Transaction saved!");
-    } catch (err) {
-      console.error("Error saving transaction:", err);
-      customToast.error(describeMoneyError(err));
-    } finally {
-      setSubmitting(false);
+    const doSave = async () => {
+      setSubmitting(true);
+      try {
+        await saveTransactions(supabase, [row]);
+        setIsFormOpen(false);
+        await refreshAfterWrite();
+        customToast.success(editingTx ? "Transaction updated!" : "Transaction saved!");
+      } catch (err) {
+        console.error("Error saving transaction:", err);
+        customToast.error(describeMoneyError(err));
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
+    // Sửa giao dịch cũ: chỉ hỏi khi số tiền đổi (sửa ghi chú của khoản 10 triệu thì không hỏi).
+    if (needsLargeConfirm(row.type, amt) && (!editingTx || Number(editingTx.amount) !== amt)) {
+      setLargeConfirm({ type: row.type, amount: amt, walletName: wallets.find(w => w.id === row.wallet_id)?.name || "", onConfirm: doSave });
+    } else {
+      await doSave();
     }
   });
 
@@ -708,8 +737,8 @@ function TransactionsContent() {
       });
 
       if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.error || "Failed to analyze your transaction.");
+        const errData = await response.json().catch(() => ({})); // phản hồi lỗi có thể không phải JSON (502 của Vercel)
+        throw Object.assign(new Error(errData.error || `HTTP ${response.status}`), { aiFailure: { status: response.status, code: errData.code } });
       }
 
       const result = await response.json();
@@ -756,7 +785,7 @@ function TransactionsContent() {
       }]);
     } catch (err: any) {
       console.error("AI Assistant Error:", err);
-      const errText = `❌ Error: ${err instanceof TypeError ? "Couldn't reach the AI. Check your connection and try again." : err.message || "Something went wrong while talking to the AI. Please try again."}`;
+      const errText = aiErrorMessage(err?.aiFailure ?? { network: err instanceof TypeError });
       
       // Save AI error log in Supabase
       const { data: aiErrData } = await supabase.from("chat_messages").insert({
@@ -924,15 +953,24 @@ function TransactionsContent() {
       }
     };
 
-    if (needsPartner && card.partner && !matchedPartner) {
-      // Tên đối tác do AI đoán: hỏi lại trước khi tạo. Đối tác và giao dịch được ghi cùng lúc.
-      setPartnerConfirmData({
-        partnerName: card.partner.trim(),
-        onConfirm: saveAICard,
-        onCancel: () => {}
-      });
+    const confirmPartnerThenSave = async () => {
+      if (needsPartner && card.partner && !matchedPartner) {
+        // Tên đối tác do AI đoán: hỏi lại trước khi tạo. Đối tác và giao dịch được ghi cùng lúc.
+        setPartnerConfirmData({
+          partnerName: card.partner.trim(),
+          onConfirm: saveAICard,
+          onCancel: () => {}
+        });
+      } else {
+        await saveAICard();
+      }
+    };
+
+    if (needsLargeConfirm(card.type, Number(card.amount))) {
+      const walletName = wallets.find(w => w.id === wId)?.name || card.wallet;
+      setLargeConfirm({ type: card.type, amount: Number(card.amount), walletName, onConfirm: confirmPartnerThenSave });
     } else {
-      await saveAICard();
+      await confirmPartnerThenSave();
     }
   };
 
@@ -941,7 +979,8 @@ function TransactionsContent() {
     if (!user) return;
     setHistoryLoading(true);
     try {
-      let query = supabase.from("chat_messages").select("*").order("created_at", { ascending: true });
+      // BUG-023: lấy 250 tin MỚI nhất rồi đảo lại cho đúng thứ tự đọc (trước đây lấy 250 tin cũ nhất)
+      let query = supabase.from("chat_messages").select("*").order("created_at", { ascending: false });
       
       if (historyFilterMode !== "all") {
         let start: Date;
@@ -970,7 +1009,7 @@ function TransactionsContent() {
 
       const { data } = await query.limit(250);
 
-      const formatted = (data || []).map((msg: any) => ({
+      const formatted = (data || []).reverse().map((msg: any) => ({
         id: msg.id,
         sender: msg.sender,
         text: msg.text,
@@ -1509,17 +1548,17 @@ function TransactionsContent() {
 
                         {/* CONFIRMATION CARD */}
                         {isAI && msg.confirmationCard && msg.confirmationCard.status === "pending" && (
-                          <div className="w-[85%] mt-2 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-emerald-500/40 p-4 shadow-md space-y-4 text-white">
+                          <div className="w-[85%] mt-2 rounded-2xl bg-card border-2 border-emerald-500/40 p-4 shadow-md space-y-4 text-foreground">
                             <div className="flex items-center justify-between border-b border-border/20 pb-2">
-                              <span className="text-[10px] font-bold text-emerald-450 uppercase tracking-wider flex items-center gap-1">
+                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
                                 <Sparkle className="h-3 w-3 text-emerald-500 animate-spin" /> Confirm AI Extraction
                               </span>
                               <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
                                 msg.confirmationCard.type === "EXPENSE" || msg.confirmationCard.type === "DEBT_LENT"
-                                  ? "bg-rose-500/20 text-rose-450" 
+                                  ? "bg-rose-500/20 text-rose-600 dark:text-rose-400" 
                                   : msg.confirmationCard.type === "TRANSFER"
                                   ? "bg-blue-500/20 text-blue-400"
-                                  : "bg-emerald-500/20 text-emerald-450"
+                                  : "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
                               }`}>
                                 {msg.confirmationCard.type === "EXPENSE" && "Expense"}
                                 {msg.confirmationCard.type === "INCOME" && "Income"}
@@ -1532,20 +1571,20 @@ function TransactionsContent() {
 
                             <div className="space-y-2 text-xs">
                               <div className="flex justify-between">
-                                <span className="text-slate-400">Description:</span>
+                                <span className="text-muted-foreground">Description:</span>
                                 <span className="font-semibold">{msg.confirmationCard.description}</span>
                               </div>
                               <div className="flex justify-between">
-                                <span className="text-slate-400">Amount:</span>
+                                <span className="text-muted-foreground">Amount:</span>
                                 <span className="font-bold text-emerald-400 font-heading">{formatCurrency(msg.confirmationCard.amount)}</span>
                               </div>
                               <div className="flex justify-between">
-                                <span className="text-slate-400">{msg.confirmationCard.type === "TRANSFER" ? "From Wallet:" : "Wallet:"}</span>
+                                <span className="text-muted-foreground">{msg.confirmationCard.type === "TRANSFER" ? "From Wallet:" : "Wallet:"}</span>
                                 <span className="font-medium text-emerald-400">{msg.confirmationCard.wallet}</span>
                               </div>
                               {msg.confirmationCard.type === "TRANSFER" && msg.confirmationCard.to_wallet && (
                                 <div className="flex justify-between">
-                                  <span className="text-slate-400">To Wallet:</span>
+                                  <span className="text-muted-foreground">To Wallet:</span>
                                   <span className="font-medium text-blue-400 flex items-center gap-1">
                                     <ArrowLeftRight className="h-3 w-3" />
                                     {msg.confirmationCard.to_wallet}
@@ -1554,18 +1593,18 @@ function TransactionsContent() {
                               )}
                               {msg.confirmationCard.partner && (
                                 <div className="flex justify-between">
-                                  <span className="text-slate-400">{msg.confirmationCard.paid_on_behalf ? "Paid by:" : "Partner:"}</span>
+                                  <span className="text-muted-foreground">{msg.confirmationCard.paid_on_behalf ? "Paid by:" : "Partner:"}</span>
                                   <span className="font-semibold text-amber-500">{msg.confirmationCard.partner}</span>
                                 </div>
                               )}
                               {msg.confirmationCard.type === "DEBT_REPAYMENT" && msg.confirmationCard.repayment_plan && (
                                 <div className="space-y-1 border-t border-dashed border-border/20 pt-1.5" data-testid="repayment-plan">
-                                  <span className="text-slate-400 block">
+                                  <span className="text-muted-foreground block">
                                     {msg.confirmationCard.repayment_direction === "THEY_PAY_ME" ? "Money in, applied to:" : "Money out, applied to:"}
                                   </span>
                                   {msg.confirmationCard.repayment_plan.map((part) => (
                                     <div key={part.debt_id} className="flex justify-between gap-2 text-[11px]">
-                                      <span className="text-slate-300 truncate">{part.label}</span>
+                                      <span className="text-foreground/80 truncate">{part.label}</span>
                                       <span className="font-semibold text-emerald-400 shrink-0">{formatCurrency(part.amount)}</span>
                                     </div>
                                   ))}
@@ -1584,7 +1623,7 @@ function TransactionsContent() {
                                   <button
                                     type="button"
                                     onClick={() => dropPaidOnBehalf(msg.id)}
-                                    className="text-slate-400 hover:text-white shrink-0 cursor-pointer"
+                                    className="text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
                                     title="Remove this line (record as a normal expense)"
                                   >
                                     <X className="h-3.5 w-3.5" />
@@ -1593,20 +1632,20 @@ function TransactionsContent() {
                               )}
                               {msg.confirmationCard.category && (
                                 <div className="flex justify-between">
-                                  <span className="text-slate-400">Category:</span>
+                                  <span className="text-muted-foreground">Category:</span>
                                   <span className="font-medium">{msg.confirmationCard.category}</span>
                                 </div>
                               )}
                               {msg.confirmationCard.due_date && (
                                 <div className="flex justify-between">
-                                  <span className="text-slate-400">Due Date:</span>
+                                  <span className="text-muted-foreground">Due Date:</span>
                                   <span className="font-semibold text-yellow-500">{new Date(msg.confirmationCard.due_date).toLocaleDateString()}</span>
                                 </div>
                               )}
                               {msg.confirmationCard.note && (
                                 <div className="flex justify-between border-t border-dashed border-border/20 pt-1.5 mt-1.5">
-                                  <span className="text-slate-400">Note:</span>
-                                  <span className="font-medium italic text-slate-300">"{msg.confirmationCard.note}"</span>
+                                  <span className="text-muted-foreground">Note:</span>
+                                  <span className="font-medium italic text-foreground/80">"{msg.confirmationCard.note}"</span>
                                 </div>
                               )}
                             </div>
@@ -1815,29 +1854,22 @@ function TransactionsContent() {
               {(isDebt || isRepayment) && (
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Debt Partner</label>
-                  <div className="relative">
-                    <select
-                      data-testid="tx-partner"
-                      value={formPartnerId}
-                      onChange={(e) => {
-                        setValue("partnerId", e.target.value);
-                        if (e.target.value !== "NEW") {
-                          setValue("newPartnerName", "");
-                        }
-                        trigger("partnerId");
-                      }}
-                      className="w-full bg-background border border-border rounded-xl p-2 pr-8 text-xs text-foreground appearance-none focus:outline-none focus:border-emerald-500/40 font-semibold"
-                    >
-                      <option value="" disabled>Select Partner</option>
-                      {debtPartners.map((dp) => (
-                        <option key={dp.id} value={dp.id}>{dp.name}</option>
-                      ))}
-                      {!isRepayment && (
-                        <option value="NEW" className="text-emerald-500 font-bold">+ Add New Partner...</option>
-                      )}
-                    </select>
-                    <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  </div>
+                  <Select
+                    testId="tx-partner"
+                    value={formPartnerId}
+                    placeholder="Select Partner"
+                    onValueChange={(val) => {
+                      setValue("partnerId", val);
+                      if (val !== "NEW") {
+                        setValue("newPartnerName", "");
+                      }
+                      trigger("partnerId");
+                    }}
+                    options={[
+                      ...debtPartners.map((dp) => ({ value: dp.id, label: dp.name })),
+                      ...(!isRepayment ? [{ value: "NEW", label: "+ Add New Partner..." }] : []),
+                    ]}
+                  />
                   {formErrors.partnerId && <span className="text-[10px] text-rose-500 block mt-0.5">{formErrors.partnerId.message}</span>}
                 </div>
               )}
@@ -1847,25 +1879,19 @@ function TransactionsContent() {
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Debt to repay</label>
                   {formOpenDebts.length > 0 ? (
-                    <div className="relative">
-                      <select
-                        value={formRepayDebtId}
-                        disabled={!!editingTx}
-                        onChange={(e) => {
-                          setValue("repayDebtId", e.target.value);
-                          trigger("repayDebtId");
-                        }}
-                        data-testid="repay-debt-select"
-                        className="w-full bg-background border border-border rounded-xl p-2 pr-8 text-xs text-foreground appearance-none focus:outline-none focus:border-emerald-500/40 font-semibold disabled:opacity-70"
-                      >
-                        {formOpenDebts.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.type === "DEBT_LENT" ? "They owe you" : "You owe"} {formatCurrency(d.remaining)} of {formatCurrency(d.principal)} · {debtLabel(d.id)}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                    </div>
+                    <Select
+                      testId="repay-debt-select"
+                      value={formRepayDebtId}
+                      disabled={!!editingTx}
+                      onValueChange={(val) => {
+                        setValue("repayDebtId", val);
+                        trigger("repayDebtId");
+                      }}
+                      options={formOpenDebts.map((d) => ({
+                        value: d.id,
+                        label: `${d.type === "DEBT_LENT" ? "They owe you" : "You owe"} ${formatCurrency(d.remaining)} of ${formatCurrency(d.principal)} · ${debtLabel(d.id)}`,
+                      }))}
+                    />
                   ) : (
                     <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">No unpaid debts with this contact.</p>
                   )}
@@ -1956,6 +1982,46 @@ function TransactionsContent() {
                 </button>
               </div>
             </form>
+          </div>
+        </Portal>
+      )}
+
+      {/* --- LARGE TRANSACTION CONFIRMATION (above the form modal) --- */}
+      {largeConfirm && (
+        <Portal>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 animate-fade-in" role="alertdialog" aria-labelledby="large-tx-title">
+            <div className="w-full max-w-sm bg-card border-2 border-amber-500/50 rounded-3xl p-6 space-y-4 shadow-xl animate-scale-up text-foreground font-sans" data-testid="large-tx-confirm">
+              <h3 id="large-tx-title" className="text-sm font-bold font-heading text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4" /> Large transaction
+              </h3>
+              <p className="text-2xl font-extrabold font-heading text-center break-all">{formatCurrency(largeConfirm.amount)}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground text-center">
+                {largeConfirmQuestion(largeConfirm.type, largeConfirm.walletName)}
+                <br />Please check the amount and the number of zeros.
+              </p>
+              <div className="flex gap-2 pt-3 border-t border-border">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setLargeConfirm(null)}
+                  className="flex-1 py-2 rounded-xl bg-accent border border-border text-foreground font-semibold transition-colors cursor-pointer text-xs"
+                >
+                  No, go back
+                </button>
+                <button
+                  type="button"
+                  data-testid="large-tx-yes"
+                  onClick={async () => {
+                    const next = largeConfirm.onConfirm;
+                    setLargeConfirm(null);
+                    await next();
+                  }}
+                  className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition-colors cursor-pointer text-xs"
+                >
+                  Yes, it&apos;s real
+                </button>
+              </div>
+            </div>
           </div>
         </Portal>
       )}
@@ -2140,13 +2206,13 @@ function TransactionsContent() {
                         {isAI && msg.confirmationCard && (
                           <div className="w-[85%] mt-1 rounded-xl bg-gradient-to-b from-slate-900 to-slate-950 border border-border p-3 space-y-2 text-white text-[11px]">
                             <div className="flex justify-between border-b border-border/10 pb-1">
-                              <span className="font-bold text-emerald-450 uppercase text-[9px]">{msg.confirmationCard.type}</span>
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400 uppercase text-[9px]">{msg.confirmationCard.type}</span>
                               <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded ${
                                 msg.confirmationCard.status === "saved" 
                                   ? "bg-emerald-500/20 text-emerald-400" 
                                   : msg.confirmationCard.status === "cancelled"
-                                  ? "bg-rose-500/20 text-rose-450"
-                                  : "bg-yellow-500/20 text-yellow-450"
+                                  ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                                  : "bg-yellow-500/20 text-yellow-600 dark:text-yellow-400"
                               }`}>
                                 {msg.confirmationCard.status.toUpperCase()}
                               </span>

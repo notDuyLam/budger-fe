@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   describeMoneyError,
+  isBalanceSyncDue,
   isReportable,
   MoneyError,
+  needsLargeConfirm,
   openDebts,
   paidOnBehalfRows,
   parseVndInput,
@@ -138,5 +140,25 @@ describe("paidOnBehalfRows (Q21)", () => {
   it("đối tác có sẵn thì dùng id, không tạo mới", () => {
     const rows = paidOnBehalfRows({ amount: 1, walletId: "w1", categoryId: null, description: "x", partnerId: "p1", newPartnerName: "Bảo" });
     expect(rows[1]).toMatchObject({ debt_partner_id: "p1", new_partner_name: null });
+  });
+});
+
+describe("needsLargeConfirm", () => {
+  it("trên 5 triệu thì hỏi lại, đúng 5 triệu thì không", () => {
+    expect(needsLargeConfirm("EXPENSE", 5_000_001)).toBe(true);
+    expect(needsLargeConfirm("EXPENSE", 5_000_000)).toBe(false);
+    for (const t of ["INCOME", "DEBT_LENT", "DEBT_BORROWED", "DEBT_REPAYMENT"]) expect(needsLargeConfirm(t, 100_000_000_000)).toBe(true);
+  });
+  it("chuyển ví và điều chỉnh số dư không bao giờ hỏi", () => {
+    expect(needsLargeConfirm("TRANSFER", 100_000_000_000)).toBe(false);
+    expect(needsLargeConfirm("ADJUSTMENT", 100_000_000_000)).toBe(false);
+  });
+});
+
+describe("isBalanceSyncDue", () => {
+  const now = new Date("2026-12-31T12:00:00Z");
+  it("đủ 30 ngày thì nhắc, 29 ngày thì chưa", () => {
+    expect(isBalanceSyncDue("2026-12-01T12:00:00Z", now)).toBe(true);
+    expect(isBalanceSyncDue("2026-12-02T12:00:00Z", now)).toBe(false);
   });
 });

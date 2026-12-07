@@ -30,13 +30,14 @@ function getStagingSupabase(): LocalSupabase {
   if (!url || !anonKey || !serviceRoleKey) {
     throw new Error("Thiếu NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY trong .env.staging");
   }
-  const prod = readEnvFile(".env.local");
-  const host = (u: string) => new URL(u).host;
-  if (prod.NEXT_PUBLIC_SUPABASE_URL && host(prod.NEXT_PUBLIC_SUPABASE_URL) === host(url)) {
-    throw new Error("`.env.staging` đang trỏ vào CÙNG project với `.env.local` (production). Dừng E2E.");
+  // `.env.local` có thể đã được đổi sang staging để chạy dev, nên production phải ghi rõ trong PRODUCTION_SUPABASE_URL.
+  const prodUrl = st.PRODUCTION_SUPABASE_URL;
+  if (!prodUrl) {
+    throw new Error("Thiếu PRODUCTION_SUPABASE_URL trong .env.staging (địa chỉ production, để E2E tự dừng nếu trùng). Dừng E2E.");
   }
-  if (prod.NEXT_PUBLIC_SUPABASE_ANON_KEY === anonKey || prod.SUPABASE_SERVICE_ROLE_KEY === serviceRoleKey) {
-    throw new Error("`.env.staging` dùng key của production. Dừng E2E.");
+  const host = (u: string) => new URL(u).host;
+  if (host(prodUrl) === host(url)) {
+    throw new Error("`.env.staging` đang trỏ vào production (trùng PRODUCTION_SUPABASE_URL). Dừng E2E.");
   }
   return { url, anonKey, serviceRoleKey };
 }

@@ -12,6 +12,12 @@
 - Commit: <hash>
 ```
 
+## 2026-12-07: Sửa BUG-021 đến 025, 027, 028 và 2 tính năng mới (giao dịch lớn, ví sinh lời)
+- Môi trường: Supabase staging (đã chạy migration `20261207120000`), bản build Next, Chromium 390px và 1440px.
+- Cách test: `npm test`; `E2E_TARGET=staging npx playwright test` (thêm `e2e/features-1207.spec.ts`, test BUG-021 bỏ `test.fail`).
+- Kết quả: Vitest **39/39**; E2E **36/36** (18 mobile + 18 PC). Build pass, lint 37 lỗi (không tăng).
+- Ghi chú: test cũ "chi quá số dư" đổi 9.999.999 thành 4.999.999 để không gặp hộp hỏi lại giao dịch lớn (vẫn quá số dư 500.000).
+
 ## 2026-12-07: E2E lần đầu trên Supabase staging
 - Môi trường: project Supabase staging (schema = 3 migration của `overhaul`), bản build Next (`next build && next start`), Chromium, viewport 390px và 1440px.
 - Phạm vi: toàn bộ E2E có sẵn (đăng nhập A1-A5, luồng tiền, AI mock D8/Q21) + test tái hiện BUG-021.

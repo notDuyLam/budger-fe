@@ -18,9 +18,11 @@ Kiểm tra dữ liệu production (chỉ đọc): `supabase/checks/`, kết qu�
 ## Bảng
 ### `wallets`
 `id`, `user_id` → auth.users (cascade), `name`, `balance NUMERIC(15,2)`, `is_credit_card`, `is_hidden`,
-`is_balance_masked`, `color`, `icon`, `created_at`, `updated_at`.
+`is_balance_masked`, `is_interest_bearing` (ví sinh lời, nhắc cập nhật số dư sau 30 ngày; migration `20261207120000`), `color`, `icon`,
+`created_at`, `updated_at`.
 - **Client không ghi được `balance`** (quyền theo cột): INSERT chỉ được các cột `id, user_id, name, color, icon, is_credit_card,
-  is_hidden, is_balance_masked`; UPDATE chỉ được `name, color, icon, is_credit_card, is_hidden, is_balance_masked, updated_at`.
+  is_hidden, is_balance_masked, is_interest_bearing`; UPDATE chỉ được `name, color, icon, is_credit_card, is_hidden, is_balance_masked,
+  is_interest_bearing, updated_at`.
   Tạo ví kèm số dư dùng `create_wallet`, sửa số dư dùng `adjust_wallet_balance`.
 
 ### `categories`

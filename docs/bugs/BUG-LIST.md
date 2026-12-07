@@ -27,12 +27,14 @@
 | BUG-018 | Form trả nợ: đối tác vừa nợ mình vừa được mình nợ thì khoản mặc định có thể sai chiều | Thấp | Mới | Nợ | Reviewer M3 |
 | BUG-019 | Cách chia trên thẻ AI trả nợ tính lúc tạo thẻ, DB chia lại lúc lưu, có thể khác nếu thiết bị khác vừa ghi | Thấp | Mới | AI, Nợ | Reviewer M3 |
 | BUG-020 | "Seed demo data" gọi nhiều hàm DB rời, lỗi giữa chừng để lại nửa dữ liệu demo | Thấp | Mới | Dashboard | Reviewer M3 |
-| BUG-021 | Quay lại tab trình duyệt thì form giao dịch đang mở (tạo mới hoặc sửa) bị âm thầm đặt lại ví, ví đích, danh mục về mặc định | Cao | Đã xác nhận | Giao dịch | Test cũ (B1, mục A2) |
-| BUG-022 | Nút "AI gợi ý icon" lỗi (401, hết quota, mất mạng) thì im lặng, không báo gì | Thấp | Mới | Danh mục | Test cũ (B1, mục B12) |
-| BUG-023 | Lịch sử chat: ngày mặc định tính theo UTC (mở trước 7h sáng ra ngày hôm qua); chế độ Năm/Tất cả chỉ lấy 250 tin cũ nhất | Thấp | Mới | AI | Test cũ (B1, mục B15) |
-| BUG-024 | Form tạo ví còn bong bóng "required" mặc định của trình duyệt thay vì lỗi dạng chữ | Thấp | Mới | Ví | Test cũ (B1, mục B17) |
-| BUG-025 | Form giao dịch còn 2 ô chọn HTML gốc (Debt Partner, Debt to repay), không dùng Select chung | Thấp | Mới | Giao dịch | Test cũ (B1, mục B18) |
+| BUG-021 | Quay lại tab trình duyệt thì form giao dịch đang mở (tạo mới hoặc sửa) bị âm thầm đặt lại ví, ví đích, danh mục về mặc định | Cao | Đã sửa | Giao dịch | Test cũ (B1, mục A2) |
+| BUG-022 | Nút "AI gợi ý icon" lỗi (401, hết quota, mất mạng) thì im lặng, không báo gì | Thấp | Đã sửa | Danh mục | Test cũ (B1, mục B12) |
+| BUG-023 | Lịch sử chat: ngày mặc định tính theo UTC (mở trước 7h sáng ra ngày hôm qua); chế độ Năm/Tất cả chỉ lấy 250 tin cũ nhất | Thấp | Đã sửa | AI | Test cũ (B1, mục B15) |
+| BUG-024 | Form tạo ví còn bong bóng "required" mặc định của trình duyệt thay vì lỗi dạng chữ | Thấp | Đã sửa | Ví | Test cũ (B1, mục B17) |
+| BUG-025 | Form giao dịch còn 2 ô chọn HTML gốc (Debt Partner, Debt to repay), không dùng Select chung | Thấp | Đã sửa | Giao dịch | Test cũ (B1, mục B18) |
 | BUG-026 | `npm run dev` (Turbopack) bỏ lại hàng trăm worker node khi dùng trình duyệt thật, ngốn RAM (845 worker, 9 GB) | Thấp | Đã xác nhận | Môi trường dev | Kịch bản T9 |
+| BUG-027 | Lỗi AI hiện câu kỹ thuật kèm "❌ Error:", không nói người dùng nên làm gì | Thấp | Đã sửa | AI | Người dùng |
+| BUG-028 | Thẻ xác nhận của AI luôn nền tối dù đang Light mode; vài chữ dùng màu không tồn tại (`*-450`) nên mất màu | Thấp | Đã sửa | AI | Người dùng |
 
 ## Chi tiết
 
@@ -141,7 +143,9 @@
   cho form khi mở form.
 - Bằng chứng: E2E `e2e/bugs.spec.ts` "BUG-021" (đánh dấu `test.fail` tới khi sửa). Chạy trên staging 2026-12-07: chọn "Bank",
   phát sự kiện tab hiện lại, ví trong form nhảy về "Ví tiền mặt".
-- Sửa ở commit:
+- Đã sửa: `AuthProvider` giữ nguyên object `user` khi Supabase phát lại SIGNED_IN cho cùng người dùng, nên các trang không
+  tải lại và form không bị đặt lại. Test `e2e/bugs.spec.ts` "BUG-021" giờ xanh (đã bỏ `test.fail`).
+- Sửa ở commit: (commit sửa bug 2026-12-07, xem `git log`)
 
 ### BUG-022 đến BUG-025: phát hiện khi kiểm lại bug cũ (B1)
 - BUG-022: `suggestCategoryIcon` bỏ qua phản hồi lỗi (`res.ok` sai) và lỗi mạng chỉ ghi console. Đề xuất: toast "Couldn't suggest an icon".
@@ -158,3 +162,12 @@
   Mở trang bằng curl thì chỉ có 1 worker, nên lỗi chỉ hiện khi trình duyệt thật tải trang. Log có cảnh báo Turbopack đã xóa cache vì lỗi nội bộ.
 - Đã giảm nhẹ: E2E chạy bằng bản build (`next build && next start`), không còn sót process.
 - Đề xuất: thử `next dev --webpack`, hoặc nâng Next khi có bản vá. Dọn tay: tắt mọi process node có `.next\dev\build` trong dòng lệnh.
+- Đã sửa (2026-12-07): BUG-022 báo toast khi gợi ý icon lỗi; BUG-023 ngày mặc định theo giờ máy, lấy 250 tin mới nhất;
+  BUG-024 bỏ `required`; BUG-025 dùng `Select` chung (thêm `disabled` cho Select), E2E chọn đối tác bằng Select.
+
+### BUG-027, BUG-028: người dùng báo ngày 2026-12-07 (đã sửa)
+- BUG-027: `/api/chat` trả thêm `code` (BUSY, UNREADABLE, NOT_CONFIGURED, EMPTY); client đổi thành câu dễ hiểu qua
+  `src/lib/ai/error-message.ts`, gợi ý thử lại, viết lại câu hoặc nhập tay ở tab History. Phản hồi lỗi không phải JSON (502) không còn làm vỡ câu.
+  Kiểm: Vitest `aiErrorMessage`, E2E "Lỗi AI hiện câu dễ hiểu".
+- BUG-028: thẻ dùng màu theo theme (`bg-card`, `text-foreground`, `text-muted-foreground`). Kiểm: E2E "Thẻ AI ... Light mode".
+

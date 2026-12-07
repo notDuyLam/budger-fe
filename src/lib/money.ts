@@ -249,6 +249,20 @@ export function txWalletEffect(tx: Pick<TxLike, "type" | "amount" | "direction" 
 /** Báo cáo thu chi chỉ tính INCOME và EXPENSE (spec transactions.md). ADJUSTMENT không bao giờ được tính. */
 export const isReportable = (type: string) => type === "INCOME" || type === "EXPENSE";
 
+// shortcut: ngưỡng cố định 5.000.000đ (người dùng chốt 2026-12-07); cần đổi theo từng người thì làm phần cài đặt.
+export const LARGE_TX_THRESHOLD = 5_000_000;
+
+/** Giao dịch lớn phải hỏi lại trước khi lưu (chặn gõ thừa số 0, AI đọc sai). Chuyển ví và điều chỉnh số dư không hỏi. */
+export const needsLargeConfirm = (type: string, amount: number) =>
+  type !== "TRANSFER" && type !== "ADJUSTMENT" && amount > LARGE_TX_THRESHOLD;
+
+// shortcut: nhắc sau 30 ngày cố định (người dùng chốt 2026-12-07); cần đổi theo từng ví thì thêm cài đặt.
+export const BALANCE_SYNC_REMINDER_DAYS = 30;
+
+/** Ví sinh lời: đã quá 30 ngày kể từ lần cập nhật số dư gần nhất (ADJUSTMENT hoặc giao dịch đồng bộ ngân hàng) thì nhắc. */
+export const isBalanceSyncDue = (lastSyncIso: string, now: Date = new Date()) =>
+  now.getTime() - new Date(lastSyncIso).getTime() >= BALANCE_SYNC_REMINDER_DAYS * 86_400_000;
+
 export type DebtTag = "UNPAID" | "PARTIAL" | "PAID";
 
 export interface DebtSummary {

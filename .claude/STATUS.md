@@ -33,10 +33,9 @@
 
 ## 2. Bước tiếp theo
 
-1. **B2** (tìm bug mới theo checklist trong `.claude/rules/bug-hunt.md`, đi qua từng file `docs/product/features/`), gộp reviewer cho M4.
-   Còn chờ người dùng: kết quả T1-T9 và K1-K7 (`docs/bugs/test-sessions.md`), chạy pgTAP 007.
-2. **Dừng bắt buộc ở cuối B2**: đưa người dùng một danh sách gộp các phương án sửa bug đụng tiền/DB/đăng nhập
-   (gồm BUG-010, BUG-015, BUG-016). BUG-021 (Cao) chỉ sửa giao diện, sửa đầu tiên ở B3. Triển khai production: luôn hỏi trước.
+1. Reviewer cho đợt sửa bug 2026-12-07, rồi báo cáo cho người dùng (người dùng muốn **chốt giai đoạn sửa bug** sau đợt này).
+2. Chờ người dùng chốt: Q23 (migration ví sinh lời lên production lúc nào) và các bug Trung bình còn lại cần hỏi vì đụng tiền/DB/AI ra số tiền
+   (BUG-001, 007, 008, 009, 010, 015). Sau đó tới cổng nghiệm thu và triển khai (luôn hỏi trước, sao lưu production).
 
 ---
 
@@ -76,6 +75,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-12-07 | **Sửa bug + 2 tính năng**: BUG-021 (Cao), 022-025, 027-028 đã sửa; hỏi lại giao dịch trên 5 triệu; nhắc cập nhật ví sinh lời (migration chạy trên staging, production chờ Q23). E2E 36/36 | (commit này) |
 | 2026-12-07 | **Staging + E2E**: project Supabase staging, E2E chạy được không cần Docker (24/24 pass), test tái hiện BUG-021 (đỏ có chủ đích), tìm ra BUG-026 (`next dev` rò worker, nguyên nhân hết RAM) | (commit này) |
 | 2026-12-07 | **B1 xong**: kiểm lại 30 mục cũ bằng pgTAP/Vitest đã có và đọc code; 5 bug mới (BUG-021 Cao: đổi tab làm form nhảy ví); pgTAP 007 (RLS 3 bảng còn lại) chờ người dùng chạy; kịch bản K1-K7. Đã push nhánh `bank-sync-wip` lên GitHub | (commit này) |
 | 2026-11-16 | **M4 code xong**: proxy bảo vệ mọi route + kiểm hạn token, API AI trả 401, client gửi Bearer, quay lại đúng trang sau khi token hết hạn, chặn redirect ra ngoài. Luật mới: agent không chạy test cần Docker | (commit này) |

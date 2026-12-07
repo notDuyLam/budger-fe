@@ -67,3 +67,10 @@
 | 2026-12-07 | E2E chạy với staging qua `E2E_TARGET=staging`; `e2e/local-env.ts` dừng nếu URL hoặc key trùng `.env.local`; trình duyệt chỉ được gọi đúng host staging | Hai lớp chặn để E2E không bao giờ chạy vào production |
 | 2026-12-07 | Server của E2E là bản build (`next build && next start`) thay cho `next dev` | `next dev` để lại 845 worker, 9 GB RAM (BUG-026) |
 | 2026-12-07 | Test tái hiện bug đặt trong `e2e/bugs.spec.ts`, bug chưa sửa thì đánh dấu `test.fail` | Bộ test vẫn xanh, sửa xong chỉ cần bỏ một dòng |
+| 2026-12-07 | Chốt chặn E2E so staging với `PRODUCTION_SUPABASE_URL` trong `.env.staging` (thay vì so với `.env.local`) | Người dùng đã đổi `.env.local` sang staging để chạy dev; chốt cũ báo nhầm |
+| 2026-12-07 | BUG-021 sửa ở `AuthProvider` (giữ object `user` khi cùng id), không sửa từng trang | Một chỗ sửa cho cả 5 trang; quay lại tab không còn tải lại toàn bộ dữ liệu |
+| 2026-12-07 | Lỗi AI: server trả `code`, client dịch thành câu qua `aiErrorMessage` | Câu hiển thị không phụ thuộc chữ của Gemini; test được bằng Vitest |
+| 2026-12-07 | Hộp hỏi lại giao dịch lớn là modal riêng (z cao hơn form), không dùng toast confirm | Người dùng yêu cầu "modal nhấn mạnh"; toast dễ bị bỏ qua |
+| 2026-12-07 | Cờ ví sinh lời chỉ bật trong form sửa ví; ngày cập nhật gần nhất lấy từ ADJUSTMENT, không thêm cột ngày | Không phải đổi chữ ký hàm `create_wallet`; ít dữ liệu phải giữ đồng bộ |
+| 2026-12-07 | `Select` có thêm prop `disabled` | Thay ô chọn HTML gốc "Debt to repay" (phải khóa khi sửa) |
+
