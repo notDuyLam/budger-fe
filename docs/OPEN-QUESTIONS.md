@@ -7,9 +7,7 @@
 
 ## Đang chờ
 
-| # | Câu hỏi | Đề xuất | Mặc định tạm | Ảnh hưởng |
-|---|---|---|---|---|
-| Q23 | Chạy migration ví sinh lời (`20261207120000`) lên production lúc nào? | **A (đề xuất):** chạy cùng đợt triển khai đại tu (sau nghiệm thu, sau khi sao lưu). Production đang chạy code `main`, chưa có giao diện của tính năng này, chạy sớm không được gì. `db push` lúc này sẽ đẩy luôn cả logic tiền M2 lên production đang chạy code cũ, làm app thật lỗi. **B:** chạy riêng 3 dòng SQL ngay trong SQL Editor của Supabase production (vô hại, nhưng lệch lịch sử migration, lúc triển khai phải `migration repair`) | Đã chạy trên staging; production chưa | Chỉ thời điểm có cột trên production |
+_Không có câu nào đang chờ._
 
 ---
 
@@ -39,3 +37,4 @@
 | Q20 | Dòng Opening balance cho ví cũ | Bỏ qua (tài khoản test) | 2026-11-15 | Không tạo |
 | Q21 | "nợ Bảo 30k tiền bánh mì" (người khác trả hộ) | A: AI tạo 2 dòng trên một thẻ, lưu cùng lúc: chi 30k + đi vay 30k | 2026-11-15 | Làm ở M3. Spec: `product/features/ai-assistant.md` |
 | Q22 | "ăn tối 200k, được bao 100k bởi Thư" | A: 1 dòng chi 100k, ghi chú "Thư bao 100k" | 2026-11-15 | Spec: `product/features/ai-assistant.md` |
+| Q23 | Migration ví sinh lời lên production lúc nào | A: chạy cùng đợt triển khai đại tu, sau nghiệm thu và sao lưu, **trước** khi merge vào `main` | 2026-12-07 | Áp dụng cho cả migration `20261207130000` (BUG-010, BUG-015). Ghi trong checklist triển khai (STATUS) |

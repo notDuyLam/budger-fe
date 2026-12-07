@@ -6,6 +6,39 @@
 
 ---
 
+## 2026-12-07: Báo cáo chốt giai đoạn tìm và sửa bug (B1-B3)
+
+**Đã làm gì**
+- Kiểm lại 30 bug và yêu cầu cũ: 25 đạt, 5 còn lỗi đã ghi thành bug mới (B1).
+- Có môi trường **staging** riêng (project Supabase thứ hai): agent chạy được test giao diện trên trình duyệt thật mà không cần Docker,
+  với 2 lớp chặn để không bao giờ chạm production. Tìm ra nguyên nhân hết RAM trước đây: `npm run dev` để lại hàng trăm process (BUG-026).
+- Sửa **toàn bộ bug mức Cao và Trung bình**:
+  - BUG-021 (Cao): quay lại tab làm form giao dịch nhảy ví.
+  - AI không còn đoán âm thầm: ví đoán thì ghi "(guessed)" và đổi được ngay trên thẻ; loại giao dịch lạ thì khóa Lưu; danh mục lạ thì để trống.
+  - Không xóa được ví hoặc đối tác đã có giao dịch (gợi ý ẩn ví).
+  - Mạng chập chờn rồi bấm Lưu lại không còn ghi 2 lần.
+  - Thêm các bug nhỏ: lịch sử chat, gợi ý icon, ô chọn, form tạo ví.
+- Theo yêu cầu của anh: câu báo lỗi AI dễ hiểu; thẻ AI theo Light/Dark; **hỏi lại giao dịch trên 5 triệu** (trừ chuyển ví và điều chỉnh);
+  **nhắc cập nhật số dư ví sinh lời** sau 30 ngày.
+
+**Kết quả test**
+- Vitest 43/43. E2E 42/42 trên staging (21 kịch bản x 2 cỡ màn hình: 390px và 1440px). Build pass. Lint 37 lỗi (có từ trước, không tăng).
+- Chưa chạy: pgTAP trên staging (lệnh bị chặn trên máy agent). Lần chạy pgTAP gần nhất 163/163 (2026-11-16); file 007 (phân quyền 3 bảng) chưa chạy.
+
+**Phát hiện của reviewer** (2 lượt, 0 mức cao)
+- Lượt 1: 1 trung bình (sửa ví lỗi nếu code lên trước migration) đã sửa; 5 thấp, sửa 4, 1 vào BACKLOG.
+- Lượt 2: 2 trung bình (mã chống trùng có thể nuốt khoản giống hệt, hoặc vẫn trùng khi lỗi 502) đã sửa; 4 thấp: 1 sửa tài liệu, 3 ghi BUG-029, 030, 031.
+
+**Quyết định mới**: xem `docs/DECISIONS.md` các dòng 2026-12-07 (staging, cách sửa BUG-021 và BUG-015, luật xóa ví).
+
+**Câu hỏi mở**: không còn. Q23 đã chốt: migration chạy lên production cùng đợt triển khai.
+
+**Rủi ro còn lại**
+- Production **chưa có** 3 migration của đại tu và 2 migration mới (`20261207120000`, `20261207130000`). Phải chạy **trước** khi merge vào `main`,
+  nếu không app mới sẽ không lưu được giao dịch. Đã ghi trong checklist triển khai (`.claude/STATUS.md`).
+- Bug mức Thấp còn mở (xem `docs/bugs/BUG-LIST.md`), không ảnh hưởng số tiền khi dùng một thiết bị.
+- `npm run dev` vẫn có thể để lại process thừa (BUG-026); E2E đã tránh bằng bản build.
+
 ## 2026-11-16: Báo cáo mốc M4 (siết đăng nhập)
 
 **Đã làm**

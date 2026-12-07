@@ -150,20 +150,20 @@ export function describeMoneyError(err: unknown): string {
 // Gọi hàm DB
 // ---------------------------------------------------------------------------------------------
 
-// BUG-015: lần lưu bị lỗi mạng có thể đã vào DB. Gửi lại ĐÚNG nội dung đó thì dùng lại mã cũ, DB trả kết quả lần trước.
-let pendingSave: { payload: string; requestId: string } | null = null;
+// BUG-015: lần lưu bị lỗi (mất mạng, 502...) có thể đã vào DB. Gửi lại ĐÚNG nội dung đó trong 2 phút thì dùng lại mã cũ,
+// DB trả kết quả lần trước. Lỗi do DB báo thì dòng mã cũng bị hủy theo, nên dùng lại mã vẫn an toàn (reviewer 2026-12-07 #2).
+// Quá 2 phút thì coi là giao dịch mới, để một khoản giống hệt ghi sau không bị "nuốt" (reviewer 2026-12-07 #1).
+const SAVE_RETRY_WINDOW_MS = 2 * 60_000;
+let pendingSave: { payload: string; requestId: string; at: number } | null = null;
 
 /** Lưu một hoặc nhiều dòng trong một lần (thành công hết hoặc không có gì thay đổi). Trả về id theo thứ tự. */
 export async function saveTransactions(client: SupabaseClient, rows: SaveRow[]): Promise<string[]> {
   const payload = JSON.stringify(rows);
-  const requestId = pendingSave?.payload === payload ? pendingSave.requestId : crypto.randomUUID();
-  pendingSave = { payload, requestId };
+  const reuse = pendingSave && pendingSave.payload === payload && Date.now() - pendingSave.at < SAVE_RETRY_WINDOW_MS;
+  const requestId = reuse ? pendingSave!.requestId : crypto.randomUUID();
+  pendingSave = { payload, requestId, at: reuse ? pendingSave!.at : Date.now() };
   const { data, error } = await client.rpc("save_transaction", { p_rows: rows, p_request_id: requestId });
-  if (error) {
-    const e = toMoneyError(error);
-    if (e.code !== "NETWORK") pendingSave = null; // DB đã trả lời lỗi: chắc chắn chưa lưu, lần sau là lần mới
-    throw e;
-  }
+  if (error) throw toMoneyError(error);
   pendingSave = null;
   return (data as string[]) || [];
 }

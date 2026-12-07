@@ -7,21 +7,21 @@
 ## Tổng hợp
 | ID | Tiêu đề | Mức | Trạng thái | Khu vực | Nguồn |
 |---|---|---|---|---|---|
-| BUG-001 | AI tự chọn ví khi câu chat không nói ví, không báo cho người dùng | Trung bình | Mới | AI | Đọc code |
+| BUG-001 | AI tự chọn ví khi câu chat không nói ví, không báo cho người dùng | Trung bình | Đã sửa | AI | Đọc code |
 | BUG-002 | AI quy đổi `due_date` theo ngày UTC, lệch 1 ngày nếu chat trước 7h sáng | Thấp | Mới | AI | Đọc code |
 | BUG-003 | Dashboard và Analytics không cập nhật ngay sau khi tạo giao dịch | Thấp | Mới | Dashboard, Analytics | Test vòng 4 |
 | BUG-004 | Hai danh mục mặc định cùng tên "Khác" (thu và chi) gây chọn nhầm khi giao diện dùng chung | Thấp | Mới | Danh mục, AI | Đọc code |
 | BUG-005 | Tính lại "số dư sau giao dịch" duyệt toàn bộ giao dịch của ví mỗi lần ghi, sẽ chậm dần | Thấp | Mới | DB | Đọc code |
 | BUG-006 | Tên đối tác nợ không có ràng buộc unique trong DB, chỉ chặn ở client | Thấp | Mới | Nợ | Đọc code |
-| BUG-007 | AI trả số tiền không hợp lệ thì app âm thầm đổi thành 0đ thay vì báo lỗi | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
-| BUG-008 | AI trả loại giao dịch lạ thì app âm thầm đổi thành Chi (EXPENSE) | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
-| BUG-009 | Danh mục AI trả về không khớp thì app âm thầm lấy danh mục đầu tiên | Trung bình | Đã xác nhận | AI | Đọc code (M1), có test |
-| BUG-010 | Xóa ví (hoặc đối tác) đang có khoản nợ đã trả bị DB từ chối; chưa có quy tắc rõ cho việc xóa ví có giao dịch | Trung bình | Mới | Ví, Nợ | M2 (đọc code) |
+| BUG-007 | AI trả số tiền không hợp lệ thì app âm thầm đổi thành 0đ thay vì báo lỗi | Trung bình | Đóng | AI | Đọc code (M1), có test |
+| BUG-008 | AI trả loại giao dịch lạ thì app âm thầm đổi thành Chi (EXPENSE) | Trung bình | Đã sửa | AI | Đọc code (M1), có test |
+| BUG-009 | Danh mục AI trả về không khớp thì app âm thầm lấy danh mục đầu tiên | Trung bình | Đã sửa | AI | Đọc code (M1), có test |
+| BUG-010 | Xóa ví (hoặc đối tác) đang có khoản nợ đã trả bị DB từ chối; chưa có quy tắc rõ cho việc xóa ví có giao dịch | Trung bình | Đã sửa | Ví, Nợ | M2 (đọc code) |
 | BUG-011 | Hai thiết bị cùng tạo đối tác mới trùng tên cùng lúc thì ra 2 đối tác | Thấp | Mới | Nợ | Reviewer M2 |
 | BUG-012 | Hai lần lưu nhiều dòng trên 2 ví theo thứ tự ngược nhau có thể deadlock (Postgres tự hủy một bên, dữ liệu nguyên vẹn, người dùng thấy lỗi) | Thấp | Mới | DB | Reviewer M2 |
 | BUG-013 | Chỉ đổi thời điểm giao dịch khi đang có thao tác song song có thể làm "số dư sau giao dịch" hiển thị cũ (số dư ví vẫn đúng) | Thấp | Mới | DB | Reviewer M2 |
 | BUG-014 | Giao dịch chuyển ví có ví đích đã bị xóa thì không sửa được nữa, chỉ xóa được | Thấp | Mới | Giao dịch | Reviewer M2 |
-| BUG-015 | Mạng chập chờn: DB đã lưu nhưng mất phản hồi, người dùng bấm Lưu lại thì giao dịch bị ghi 2 lần | Trung bình | Mới | Giao dịch, AI | Reviewer M3 |
+| BUG-015 | Mạng chập chờn: DB đã lưu nhưng mất phản hồi, người dùng bấm Lưu lại thì giao dịch bị ghi 2 lần | Trung bình | Đã sửa | Giao dịch, AI | Reviewer M3 |
 | BUG-016 | Sửa ví (số dư + tên/cờ) chạy 2 lệnh rời, lệnh sau lỗi thì số dư đã đổi mà tên/cờ chưa đổi | Thấp | Đã giảm nhẹ | Ví | Reviewer M3 |
 | BUG-017 | Hai dòng của ca trả hộ (chi tiêu + đi vay) không liên kết: xóa một dòng không đụng dòng kia | Thấp | Mới | Giao dịch, AI | Reviewer M3 |
 | BUG-018 | Form trả nợ: đối tác vừa nợ mình vừa được mình nợ thì khoản mặc định có thể sai chiều | Thấp | Mới | Nợ | Reviewer M3 |
@@ -35,6 +35,9 @@
 | BUG-026 | `npm run dev` (Turbopack) bỏ lại hàng trăm worker node khi dùng trình duyệt thật, ngốn RAM (845 worker, 9 GB) | Thấp | Đã xác nhận | Môi trường dev | Kịch bản T9 |
 | BUG-027 | Lỗi AI hiện câu kỹ thuật kèm "❌ Error:", không nói người dùng nên làm gì | Thấp | Đã sửa | AI | Người dùng |
 | BUG-028 | Thẻ xác nhận của AI luôn nền tối dù đang Light mode; vài chữ dùng màu không tồn tại (`*-450`) nên mất màu | Thấp | Đã sửa | AI | Người dùng |
+| BUG-029 | Thẻ AI chuyển ví: ví đích do app đoán (câu chat không nói) không được ghi "(guessed)" và không đổi được trên thẻ | Thấp | Mới | AI | Reviewer 2026-12-07 |
+| BUG-030 | Xóa ví đúng lúc thiết bị khác đang lưu giao dịch vào ví đó (chưa commit) có thể xóa luôn giao dịch vừa ghi | Thấp | Mới | Ví, DB | Reviewer 2026-12-07 |
+| BUG-031 | Client tự sửa (ngoài app) chèn trước mã lần lưu rỗng vào `save_requests` thì lần lưu dùng mã đó trả "thành công" mà không ghi (chỉ tự hại chính mình) | Thấp | Không sửa | DB | Reviewer 2026-12-07 |
 
 ## Chi tiết
 
@@ -178,4 +181,20 @@
 - #4 (Thấp) Không tắt được nhắc khi số dư vẫn đúng: chưa làm, BACKLOG R4 (cần duyệt vì đổi DB).
 - #5 (Thấp) Câu hỏi sai với khoản người khác trả hộ: đã sửa (hỏi như đi vay).
 - #6 (Thấp) Chốt chặn E2E tin giá trị tự khai: đã sửa (địa chỉ production phải đúng dạng, sai là dừng).
+
+### Đợt sửa bug Trung bình ngày 2026-12-07 (người dùng duyệt toàn bộ đề xuất)
+- BUG-001: thẻ AI ghi "Wallet (guessed)" và có ô đổi ví khi câu chat không nói ví (`wallet_guessed` từ `validateAndNormalize`).
+- BUG-007: **Đóng**. Số tiền 0 đã bị chặn sẵn: thẻ báo "couldn't read the amount", nút Lưu khóa.
+- BUG-008: loại lạ thì `validateAndNormalize` trả `error`, thẻ hiện câu đó và khóa Lưu.
+- BUG-009: danh mục không khớp thì để trống (cả server và client).
+- BUG-010: trigger DB `wallet_before_delete` / `partner_before_delete` (migration `20261207130000`): ví hoặc đối tác đã có giao dịch
+  thì không xóa được, câu báo gợi ý ẩn ví. Ví chỉ có dòng ADJUSTMENT vẫn xóa được. Xóa tài khoản (cascade) không bị chặn.
+- BUG-015: `save_transaction(p_rows, p_request_id)` + bảng `save_requests`. Client dùng lại mã khi gửi lại đúng nội dung sau lỗi mạng;
+  DB thấy mã đã xử lý thì trả kết quả cũ, không ghi lần hai (kể cả 2 lần gửi cùng lúc).
+- Kiểm: Vitest (normalize, saveTransactions), E2E `e2e/bugs.spec.ts` BUG-001/008/009, BUG-010, BUG-015 trên staging.
+
+### Reviewer đợt sửa bug Trung bình 2026-12-07 (0 cao)
+- #1, #2 (Trung bình) mã lần lưu: đã sửa. Chỉ xóa mã khi lưu thành công (DB lỗi thì dòng mã bị hủy theo, dùng lại an toàn); mã hết hạn sau 2 phút.
+- #3 → BUG-031 (Không sửa: RLS chặn user khác, chỉ tự hại được mình qua client tự sửa). #4 → BUG-030. #5 → BUG-029.
+- #6 tài liệu DB: đã cập nhật `docs/reference/database.md`.
 

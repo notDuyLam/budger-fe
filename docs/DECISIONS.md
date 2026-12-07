@@ -73,4 +73,7 @@
 | 2026-12-07 | Hộp hỏi lại giao dịch lớn là modal riêng (z cao hơn form), không dùng toast confirm | Người dùng yêu cầu "modal nhấn mạnh"; toast dễ bị bỏ qua |
 | 2026-12-07 | Cờ ví sinh lời chỉ bật trong form sửa ví; ngày cập nhật gần nhất lấy từ ADJUSTMENT, không thêm cột ngày | Không phải đổi chữ ký hàm `create_wallet`; ít dữ liệu phải giữ đồng bộ |
 | 2026-12-07 | `Select` có thêm prop `disabled` | Thay ô chọn HTML gốc "Debt to repay" (phải khóa khi sửa) |
+| 2026-12-07 | BUG-015: thêm hàm `save_transaction(JSONB, UUID)` bọc quanh hàm cũ thay vì sửa thân hàm cũ | Không đụng logic tiền đã có 163 test pgTAP; client cũ gọi 1 tham số vẫn chạy |
+| 2026-12-07 | BUG-015: mã lần lưu do `saveTransactions` tự quản lý (dùng lại chỉ khi gửi lại đúng nội dung sau lỗi mạng) | Mọi nơi gọi lưu đều được chống trùng; sửa nội dung thì là lần lưu mới, không bị trả nhầm kết quả cũ |
+| 2026-12-07 | BUG-010: ví chỉ có dòng ADJUSTMENT vẫn xóa được | Tạo ví nhầm kèm số dư ban đầu thì xóa được; không ảnh hưởng ví khác |
 

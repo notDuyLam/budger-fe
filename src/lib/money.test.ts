@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   describeMoneyError,
   isBalanceSyncDue,
@@ -188,12 +188,26 @@ describe("saveTransactions: mã chống trùng (BUG-015)", () => {
     expect(ids[2]).not.toBe(ids[1]);
   });
 
-  it("DB trả lời lỗi, hoặc nội dung đổi: dùng mã mới", async () => {
-    const { client, ids } = fakeClient([{ error: { message: "INSUFFICIENT_BALANCE" } }, { error: { message: "Failed to fetch" } }, { error: null }]);
-    await expect(saveTransactions(client, [row])).rejects.toMatchObject({ code: "INSUFFICIENT_BALANCE" });
-    await expect(saveTransactions(client, [row])).rejects.toMatchObject({ code: "NETWORK" });
+  it("lỗi bất kỳ (kể cả 502 không nhận ra là lỗi mạng) vẫn giữ mã; nội dung đổi thì mã mới", async () => {
+    const { client, ids } = fakeClient([{ error: { message: "Bad Gateway" } }, { error: null }, { error: null }]);
+    await expect(saveTransactions(client, [row])).rejects.toBeTruthy();
+    await saveTransactions(client, [row]);
     await saveTransactions(client, [{ ...row, amount: 40000 }]);
-    expect(new Set(ids).size).toBe(3);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+
+  it("quá 2 phút thì gửi lại cùng nội dung là giao dịch mới (không bị nuốt)", async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, ids } = fakeClient([{ error: { message: "Failed to fetch" } }, { error: null }]);
+      await expect(saveTransactions(client, [row])).rejects.toMatchObject({ code: "NETWORK" });
+      vi.advanceTimersByTime(2 * 60_000 + 1);
+      await saveTransactions(client, [row]);
+      expect(ids[1]).not.toBe(ids[0]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

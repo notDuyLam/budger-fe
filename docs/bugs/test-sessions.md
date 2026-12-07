@@ -12,6 +12,11 @@
 - Commit: <hash>
 ```
 
+## 2026-12-07: Sửa bug Trung bình (BUG-001, 008, 009, 010, 015)
+- Môi trường: Supabase staging (đã chạy migration `20261207130000`), bản build Next, Chromium 390px và 1440px.
+- Kết quả: Vitest **42/42**; E2E **42/42** (thêm 3 test trong `e2e/bugs.spec.ts`, mỗi test chạy 2 viewport). Build pass, lint 37 (không tăng).
+- BUG-015 kiểm cả 2 lần lưu gửi **cùng lúc** với cùng mã: chỉ 1 giao dịch, số dư trừ một lần.
+
 ## 2026-12-07: Sửa BUG-021 đến 025, 027, 028 và 2 tính năng mới (giao dịch lớn, ví sinh lời)
 - Môi trường: Supabase staging (đã chạy migration `20261207120000`), bản build Next, Chromium 390px và 1440px.
 - Cách test: `npm test`; `E2E_TARGET=staging npx playwright test` (thêm `e2e/features-1207.spec.ts`, test BUG-021 bỏ `test.fail`).

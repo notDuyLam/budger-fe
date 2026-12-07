@@ -86,6 +86,7 @@ Cập nhật chỉ cột `wallet_balance_after` (khi tính lại lịch sử) kh
 ### Hàm cho client (`supabase.rpc`, chạy với quyền người dùng, RLS áp dụng, `anon` không gọi được)
 | Hàm | Làm gì |
 |---|---|
+| `save_transaction(p_rows jsonb, p_request_id uuid) → jsonb` | **App dùng hàm này** (BUG-015, migration `20261207130000`). Bọc quanh hàm 1 tham số: lưu `p_request_id` vào bảng `save_requests`; gọi lại cùng mã thì trả kết quả lần trước, không ghi thêm. Lần lưu lỗi thì mã bị hủy theo, gửi lại được |
 | `save_transaction(p_rows jsonb) → jsonb` | Tạo hoặc sửa **một hoặc nhiều** dòng trong một transaction. Dòng mới làm tiền vào (INCOME, DEBT_BORROWED) được ghi trước (ca trả hộ Q21 không bị chặn khi ví ít tiền); id trả về theo thứ tự đầu vào. Mỗi phần tử: `id` (có = sửa), `type`, `amount`, `wallet_id`, `to_wallet_id`, `category_id`, `debt_partner_id`, `new_partner_name`, `repays_transaction_id`, `split` (lần trả mới, mặc định true), `due_date`, `description`, `note`. Khi sửa phải gửi đủ trường. Trả về mảng id |
 | `delete_transaction(p_id)` | Xóa một dòng (trigger hoàn số dư, cập nhật nợ gốc) |
 | `adjust_wallet_balance(p_wallet_id, p_new_balance, p_note)` → uuid | Ghi một dòng ADJUSTMENT "Balance adjustment" cho phần chênh lệch. Trả NULL nếu không đổi |
@@ -121,3 +122,11 @@ Quyền ghi `wallets.balance` bị từ chối trả lỗi Postgres `42501` (per
 ## RLS
 - `wallets`, `categories`, `debt_partners`, `transactions`, `chat_messages`: `auth.uid() = user_id` cho mọi thao tác.
 - Trigger chạy `SECURITY DEFINER` (để cập nhật số dư) nhưng tự kiểm tra ví, danh mục, đối tác, khoản nợ thuộc đúng user.
+
+## Bổ sung 2026-12-07 (migration `20261207130000`)
+- Bảng `save_requests (user_id, request_id, result, created_at)`, khóa chính `(user_id, request_id)`, RLS chỉ thấy dòng của mình.
+  Chưa dọn dòng cũ (mỗi lần lưu một dòng nhỏ).
+- Trigger `wallet_before_delete`: ví có giao dịch (trừ ADJUSTMENT của chính nó) hoặc là ví đích của chuyển ví thì không xóa được
+  (`WALLET_HAS_TRANSACTIONS`). Trigger `partner_before_delete`: đối tác có giao dịch thì không xóa được (`PARTNER_HAS_TRANSACTIONS`).
+  Cả hai bỏ qua khi đang xóa tài khoản.
+
