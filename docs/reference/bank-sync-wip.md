@@ -6,7 +6,7 @@
 ## 1. Nó nằm ở đâu
 | | |
 |---|---|
-| Nhánh | `bank-sync-wip` (chỉ ở máy local, **chưa push** lên GitHub) |
+| Nhánh | `bank-sync-wip` (đã push lên GitHub ngày 2026-12-07) |
 | Commit | `89f251d` "chore: park unfinished bank notification sync code" |
 | Tách ra từ | `overhaul` tại commit `4d42bfb` |
 | Trên production | **Chưa có gì**: edge function `notify` chưa deploy, 3 migration chưa chạy (đã kiểm bằng dump schema ở Q9 và truy vấn chỉ đọc ngày 2026-11-15) |
@@ -15,8 +15,7 @@ Vì sao cất: (1) 3 migration của tính năng này nằm chung thư mục `su
 chạy theo, làm DB test khác production; (2) M3 phải sửa `transactions/page.tsx` và `Sidebar.tsx`, đúng 2 file đang có code dở;
 (3) lúc triển khai, `supabase db push` sẽ đẩy luôn 3 migration này lên production.
 
-> ⚠️ Nhánh này chỉ có trên máy hiện tại. Nếu muốn có bản sao an toàn, nhờ agent push riêng nhánh này lên GitHub
-> (`git push origin bank-sync-wip`). Push nhánh này **không** làm Vercel deploy (Vercel chỉ deploy `main`).
+> Nhánh đã có bản sao trên GitHub (`origin/bank-sync-wip`). Push nhánh này **không** làm Vercel deploy (Vercel chỉ deploy `main`).
 
 ## 2. Trong nhánh có gì (19 file)
 | Nhóm | File | Làm gì |

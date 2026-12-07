@@ -12,6 +12,25 @@
 - Commit: <hash>
 ```
 
+## 2026-12-07: B1, kiểm lại 30 bug và yêu cầu cũ
+- Môi trường: không chạy Docker (DECISIONS 2026-11-16). Dùng kết quả pgTAP 163/163 lần cuối (DB không đổi từ đó), Vitest, và đọc code.
+- Phạm vi: toàn bộ `old-bugs-recheck.md` (A1-A5, B1-B25). Kết quả từng mục ghi trong file đó.
+- Kết quả: 25 mục đạt (A1, B4, B11, B24 chờ anh nhìn tận mắt; B13, B14, B20 đạt phần app, độ hiểu câu của Gemini chờ K6), 5 mục còn lỗi (A2, A5 = BUG-003 đã có, B15, B17, B18).
+- Test mới: `supabase/tests/007_rls_other_tables.sql` (RLS cho danh mục, đối tác, lịch sử chat), **chưa chạy**: anh chạy bằng
+  `npx supabase test db supabase/tests/007_rls_other_tables.sql` khi tiện.
+- Bug tìm ra: BUG-021 (Cao), BUG-022, BUG-023, BUG-024, BUG-025 (Thấp).
+- Kịch bản thủ công (CHỜ NGƯỜI DÙNG CHẠY, `npm run dev`, ghi Đạt/Lỗi):
+
+| # | Làm gì | Kỳ vọng | Kết quả |
+|---|---|---|---|
+| K1 | Analytics: mở bộ lọc thời gian ở cả Light và Dark mode | Chữ đọc rõ ở cả 2 chế độ | |
+| K2 | Transactions → thêm giao dịch, chọn ví thứ 2 và một danh mục khác mặc định. Sang tab khác 10 giây rồi quay lại | **Hiện tại sẽ lỗi (BUG-021)**: ví và danh mục nhảy về mặc định. Đừng bấm Lưu | |
+| K3 | Tạo một giao dịch rồi bấm sang Dashboard, rồi Analytics | Số mới hiện sau tối đa khoảng 1 giây (BUG-003 chỉ còn là nhịp tải) | |
+| K4 | Dashboard: sửa một ví, bật Mask Balance, Save | Thẻ ví và cột số dư trong lịch sử hiện •••••• | |
+| K5 | Analytics: chuyển Chi ↔ Thu, bấm một phần của biểu đồ | Danh sách bên dưới chỉ còn danh mục đó | |
+| K6 | Chat AI (tốn quota, 3 câu): "cho Huy vay 200k, cuối tuần sau trả"; "chuyển 500k từ momo qua hsbc" (đổi tên ví cho khớp); "mua bánh mì 20k" | Câu 1: ngày hẹn là Chủ nhật tuần sau. Câu 2: loại Transfer, đúng 2 ví. Câu 3: ghi chú để trống | |
+| K7 | Mở DevTools, chọn màn 360px, đi qua 5 trang và mở form giao dịch | Không vỡ bố cục, không có thanh cuộn ngang | |
+
 ## 2026-11-16: Kịch bản thủ công cho M3 + M4 (CHỜ NGƯỜI DÙNG CHẠY)
 - Môi trường: `npm run dev` (máy anh), tài khoản mới, mobile hoặc PC. Ghi kết quả Đạt/Lỗi vào từng dòng rồi báo lại.
 - Lý do: agent không được chạy test cần Docker (DECISIONS 2026-11-16).

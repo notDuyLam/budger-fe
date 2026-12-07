@@ -27,6 +27,11 @@
 | BUG-018 | Form trả nợ: đối tác vừa nợ mình vừa được mình nợ thì khoản mặc định có thể sai chiều | Thấp | Mới | Nợ | Reviewer M3 |
 | BUG-019 | Cách chia trên thẻ AI trả nợ tính lúc tạo thẻ, DB chia lại lúc lưu, có thể khác nếu thiết bị khác vừa ghi | Thấp | Mới | AI, Nợ | Reviewer M3 |
 | BUG-020 | "Seed demo data" gọi nhiều hàm DB rời, lỗi giữa chừng để lại nửa dữ liệu demo | Thấp | Mới | Dashboard | Reviewer M3 |
+| BUG-021 | Quay lại tab trình duyệt thì form giao dịch đang mở (tạo mới hoặc sửa) bị âm thầm đặt lại ví, ví đích, danh mục về mặc định | Cao | Đã xác nhận | Giao dịch | Test cũ (B1, mục A2) |
+| BUG-022 | Nút "AI gợi ý icon" lỗi (401, hết quota, mất mạng) thì im lặng, không báo gì | Thấp | Mới | Danh mục | Test cũ (B1, mục B12) |
+| BUG-023 | Lịch sử chat: ngày mặc định tính theo UTC (mở trước 7h sáng ra ngày hôm qua); chế độ Năm/Tất cả chỉ lấy 250 tin cũ nhất | Thấp | Mới | AI | Test cũ (B1, mục B15) |
+| BUG-024 | Form tạo ví còn bong bóng "required" mặc định của trình duyệt thay vì lỗi dạng chữ | Thấp | Mới | Ví | Test cũ (B1, mục B17) |
+| BUG-025 | Form giao dịch còn 2 ô chọn HTML gốc (Debt Partner, Debt to repay), không dùng Select chung | Thấp | Mới | Giao dịch | Test cũ (B1, mục B18) |
 
 ## Chi tiết
 
@@ -120,3 +125,26 @@
 - BUG-018: form hiện nhãn "They owe you / You owe" nhưng dễ bỏ sót; đề xuất nhóm khoản nợ theo chiều.
 - BUG-019: tiền vẫn đúng (DB khóa và chia lại); chỉ là hiển thị có thể khác. Đề xuất gọi lại `plan_repayment` ngay trước khi lưu.
 - BUG-020: chỉ ảnh hưởng dữ liệu demo.
+
+### BUG-021: Quay lại tab thì form giao dịch bị đặt lại ví và danh mục
+- Mức: Cao      - Trạng thái: Đã xác nhận (đọc code + mã nguồn thư viện; chưa có test tự động)
+- Khu vực: Giao dịch (`transactions/page.tsx`, `AuthProvider.tsx`)      - Nguồn: test cũ, B1 mục A2 (V1 BUG-02, V2 2.1, V3 CRITICAL-01)
+- Các bước tái hiện: 1. Mở form thêm giao dịch (hoặc sửa một giao dịch cũ), chọn ví thứ hai và một danh mục. 2. Chuyển sang tab
+  hay app khác (ví dụ mở app ngân hàng xem số tiền). 3. Quay lại, bấm Lưu.
+- Mong đợi: form giữ nguyên ví và danh mục đã chọn.
+- Thực tế: mỗi lần tab hiện lại, thư viện Supabase phát sự kiện `SIGNED_IN` (`_onVisibilityChanged` → `_recoverAndRefresh`).
+  `AuthProvider` gán `user` bằng một object mới, nên các trang chạy lại `fetchInitialData`. Hàm này gọi `setValue` đặt lại `walletId`,
+  `toWalletId`, `categoryId` về ví và danh mục đầu tiên, kể cả khi form đang mở. Bấm Lưu thì giao dịch vào **nhầm ví**; sửa giao dịch cũ
+  thì giao dịch bị **chuyển sang ví khác**. Ngoài ra mọi trang tải lại toàn bộ dữ liệu mỗi lần đổi tab.
+- Hướng sửa đề xuất (giao diện, không đổi DB): chỉ chạy lại khi `user.id` đổi (không phải khi object `user` đổi), và chỉ đặt giá trị mặc định
+  cho form khi mở form.
+- Bằng chứng: đọc code; kịch bản thủ công K2 trong `test-sessions.md` (buổi B1).
+- Sửa ở commit:
+
+### BUG-022 đến BUG-025: phát hiện khi kiểm lại bug cũ (B1)
+- BUG-022: `suggestCategoryIcon` bỏ qua phản hồi lỗi (`res.ok` sai) và lỗi mạng chỉ ghi console. Đề xuất: toast "Couldn't suggest an icon".
+- BUG-023: `selectedHistoryDay`/`selectedHistoryMonth` lấy từ `toISOString()` (giờ UTC). Truy vấn sắp xếp tăng dần rồi `limit(250)`,
+  nên ở chế độ Năm/Tất cả khi có hơn 250 tin thì tin mới nhất không hiện. Đề xuất: lấy ngày theo giờ máy; sắp giảm dần rồi đảo lại.
+- BUG-024: ô "Wallet Name" ở form tạo ví có thuộc tính `required`, trình duyệt chặn trước khi Zod chạy. Đề xuất: bỏ `required`.
+- BUG-025: thay 2 `<select>` bằng `Select` trong `components/ui/select.tsx` (giữ `data-testid` cho E2E).
+

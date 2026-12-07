@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-11-16**, sau khi xong M3 (giao diện và AI dùng logic tiền mới). M4 code xong, chờ người dùng kiểm thủ công.
+> Cập nhật lần cuối: **2026-12-07**, sau khi xong B1 (kiểm lại bug cũ). Tiếp theo: B2.
 
 ---
 
@@ -20,7 +20,7 @@
 - **Kế hoạch:** `docs/history/roadmap.md`. Thứ tự: M1 → M2 → M3 → M4 → tìm bug (B1-B3) → triển khai, nghiệm thu.
 - **Nhánh git:** `overhaul`. **Không** commit hay merge vào `main` (Vercel tự deploy `main`). Không push nếu chưa được yêu cầu.
 - **Ngoài phạm vi:** tính năng **đồng bộ thông báo ngân hàng**. Code dở của nó đã được **cất ở nhánh `bank-sync-wip`** (commit `89f251d`,
-  chỉ ở local). Có gì và cách lấy lại: `docs/reference/bank-sync-wip.md`. Working tree trên `overhaul` giờ sạch
+  đã push lên GitHub ngày 2026-12-07). Có gì và cách lấy lại: `docs/reference/bank-sync-wip.md`. Working tree trên `overhaul` giờ sạch
   (còn `.claude/skills/`, `.vscode/`, `skills-lock.json` chưa track, là đồ của agent và editor, cứ để nguyên).
 
 ### Môi trường để chạy được
@@ -32,10 +32,10 @@
 
 ## 2. Bước tiếp theo
 
-1. **B1** (kiểm lại 30 mục trong `docs/bugs/old-bugs-recheck.md`): mục nào cần giao diện/DB thì viết thành kịch bản thủ công cho người dùng.
-   Còn nợ: reviewer cho M4 (gộp vào B2); kết quả kịch bản T1-T9 từ người dùng.
-2. Rồi B1 (kiểm lại bug cũ) → B2 (tìm bug mới). **Dừng bắt buộc ở cuối B2**: đưa người dùng một danh sách gộp các phương án sửa bug
-   đụng tiền/DB/đăng nhập (gồm BUG-010, BUG-015, BUG-016). Triển khai production: luôn hỏi trước.
+1. **B2** (tìm bug mới theo checklist trong `.claude/rules/bug-hunt.md`, đi qua từng file `docs/product/features/`), gộp reviewer cho M4.
+   Còn chờ người dùng: kết quả T1-T9 và K1-K7 (`docs/bugs/test-sessions.md`), chạy pgTAP 007.
+2. **Dừng bắt buộc ở cuối B2**: đưa người dùng một danh sách gộp các phương án sửa bug đụng tiền/DB/đăng nhập
+   (gồm BUG-010, BUG-015, BUG-016). BUG-021 (Cao) chỉ sửa giao diện, sửa đầu tiên ở B3. Triển khai production: luôn hỏi trước.
 
 ---
 
@@ -62,7 +62,7 @@
 ### M4: Siết đăng nhập: **CODE XONG** (chờ kiểm thủ công T7-T9; reviewer gộp vào B2)
 
 ### Sau đại tu (`.claude/rules/bug-hunt.md`)
-- [ ] B1: kiểm lại 30 mục trong `docs/bugs/old-bugs-recheck.md` → commit
+- [x] B1: kiểm lại 30 mục: 25 đạt, 5 còn lỗi (BUG-021 Cao; BUG-022 đến 025 Thấp; BUG-003 đã có)
 - [ ] B2: tìm bug mới theo checklist → ghi `docs/bugs/BUG-LIST.md` → báo cáo → commit
 - [ ] B3: sửa bug (Cao → Trung bình → Thấp), mỗi bug có test và commit. Đã có sẵn: BUG-001 đến BUG-009
 
@@ -75,6 +75,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-12-07 | **B1 xong**: kiểm lại 30 mục cũ bằng pgTAP/Vitest đã có và đọc code; 5 bug mới (BUG-021 Cao: đổi tab làm form nhảy ví); pgTAP 007 (RLS 3 bảng còn lại) chờ người dùng chạy; kịch bản K1-K7. Đã push nhánh `bank-sync-wip` lên GitHub | (commit này) |
 | 2026-11-16 | **M4 code xong**: proxy bảo vệ mọi route + kiểm hạn token, API AI trả 401, client gửi Bearer, quay lại đúng trang sau khi token hết hạn, chặn redirect ra ngoài. Luật mới: agent không chạy test cần Docker | (commit này) |
 | 2026-11-16 | **M3 xong**: form giao dịch, form ví, màn Nợ, thẻ AI gọi hàm DB; còn nợ / Partially paid / Adjustment; AI `repayment_direction`, Q21, Q22; E2E luồng tiền + D8 + Q21; reviewer 11 mục (0 cao; sửa 6, còn BUG-015 đến BUG-020) | (commit này) |
 | 2026-11-15 | **M2 xong**: migration logic tiền, hàm `save_transaction` / `delete_transaction` / `adjust_wallet_balance` / `create_wallet` / `plan_repayment`, 163 test pgTAP, diễn tập migration trên bản sao dữ liệu production (số dư không đổi), reviewer 13 mục (đã sửa mức cao và 4/5 mức trung bình; còn BUG-010 chờ chốt luật xóa ví) | `003f4fe` |

@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Budger — hướng dẫn cho agent (đọc đầu tiên mỗi phiên)
 
 > Đọc xong file này thì đọc ngay `.claude/STATUS.md` (đang làm gì, bước tiếp theo). Đổi trạng thái việc nào thì cập nhật file đó trong cùng commit.
@@ -49,10 +53,12 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 
 ## Kiến trúc (chi tiết: `docs/ARCHITECTURE.md`)
 - Trang trong `src/app/(main)/` là client component, đọc Supabase trực tiếp qua `src/lib/supabase.ts` (anon key + RLS). Không dùng React Query.
-- Số dư ví do **trigger DB** tính từ `transactions` (`wallets.balance`, `wallet_balance_after`). Thiết kế đích: mọi ghi đi qua hàm DB
-  `save_transaction` / `delete_transaction` / `adjust_wallet_balance` (`supabase.rpc`). Schema: `supabase/migrations/`, seed: `supabase/seed.sql`.
+- Số dư ví do **trigger DB** tính từ `transactions` (`wallets.balance`, `wallet_balance_after`). Mọi ghi tiền đi qua `src/lib/money.ts`,
+  lớp gọi hàm DB `save_transaction` / `delete_transaction` / `adjust_wallet_balance` / `create_wallet` / `plan_repayment` (`supabase.rpc`).
+  **Không** insert/update thẳng bảng `transactions` hay cột `wallets.balance` từ page. Chi tiết hàm DB: `docs/reference/database.md`.
+- Schema: `supabase/migrations/` (nguồn sự thật), seed: `supabase/seed.sql`. `supabase/legacy/` là SQL cũ, không dùng. `supabase/checks/` là truy vấn chỉ-đọc kiểm production.
 - AI: `src/app/api/chat/route.ts` gọi Gemini REST (xoay vòng key); chuẩn hóa kết quả ở `src/lib/ai/normalize-transaction.ts`.
-- `src/proxy.ts` là middleware của Next 16 (kiểm tra đăng nhập).
+- Đăng nhập: `src/proxy.ts` là middleware của Next 16 (chặn trang). API route gọi `requireUser` (`src/lib/server-auth.ts`, kiểm `Authorization: Bearer`); client gửi header qua `authHeaders`.
 
 ## Tài liệu
 - Quy tắc: `.claude/rules/` (decisions-policy, spec-workflow, bug-hunt). Reviewer: `.claude/agents/reviewer.md`.
