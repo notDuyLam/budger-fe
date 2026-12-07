@@ -38,6 +38,8 @@
   Trước lần `supabase db push` đầu tiên, phải đánh dấu nó là đã áp:
   `npx supabase migration repair --status applied 20260101000000`
 - Kiểm tra `npx supabase migration list --linked` trước khi push. Chỉ các migration mới của đại tu được ở trạng thái chờ áp.
+- **Đã làm 2026-12-07**: baseline đã đánh dấu, 4 migration đã chạy. Lần sau chỉ cần `npx supabase db push --db-url "<PRODUCTION_DB_URL>"`
+  (chuỗi nằm trong `.env.staging`, không commit), sau khi sao lưu và chạy trên staging trước.
 
 ## Quy trình triển khai
 - **Mã nguồn**: GitHub, nhánh chính `main`.

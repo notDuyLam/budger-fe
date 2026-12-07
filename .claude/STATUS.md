@@ -33,9 +33,8 @@
 
 ## 2. Bước tiếp theo
 
-1. Giai đoạn sửa bug đã chốt (báo cáo 2026-12-07 trong `docs/history/changelog.md`).
-2. **Cổng nghiệm thu**: người dùng dùng thử trên staging (`npm run dev`, `.env.local` đang trỏ staging).
-3. Triển khai production theo checklist mục "Triển khai" (luôn hỏi trước từng bước đụng production).
+1. **Đã triển khai production** (2026-12-07). Người dùng dùng thử bản thật trên Vercel để nghiệm thu.
+2. Sau nghiệm thu: bug mức Thấp còn mở (`docs/bugs/BUG-LIST.md`), BACKLOG R4/R7, rồi quay lại đồng bộ ngân hàng (cần người dùng duyệt).
 
 ---
 
@@ -67,16 +66,18 @@
 - [ ] B3: sửa bug (Cao → Trung bình → Thấp), mỗi bug có test và commit. Đã có sẵn: BUG-001 đến BUG-009
 
 ### Triển khai (cổng nghiệm thu, phải hỏi trước)
-- [ ] **Chạy migration lên production TRƯỚC khi merge vào `main`** (gồm `20261207120000` ví sinh lời và `20261207130000`:
-  thiếu hàm `save_transaction(jsonb, uuid)` thì app mới không lưu được giao dịch nào) (Q23 = A)
-- [ ] Dump và sao lưu production → hỏi: reset production trước hay chạy migration trên dữ liệu test hiện có → `migration repair` cho baseline
-  → push migration → so số dư từng ví trước và sau (phải khớp tuyệt đối) → merge `overhaul` vào `main` → nghiệm thu
+- [x] Sao lưu production (chỉ đọc, JSON từng bảng, ngoài repo: `E:\Projects\budger\backups\prod-2026-12-07\`)
+- [x] `migration repair` baseline, chạy 4 migration (dữ liệu hiện có, không reset, theo Q18)
+- [x] So số dư 22/22 ví: khớp tuyệt đối
+- [x] Merge `overhaul` vào `main` (fast-forward), push, Vercel tự deploy
+- [ ] Người dùng nghiệm thu trên bản thật
 
 ---
 
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-12-07 | **Triển khai production**: sao lưu, chạy 4 migration (baseline đánh dấu đã có), số dư 22/22 ví không đổi, merge `overhaul` vào `main` | (commit này) |
 | 2026-12-07 | **Hết bug Cao và Trung bình**: BUG-001, 008, 009, 010, 015 đã sửa, BUG-007 đóng (người dùng duyệt). Migration `20261207130000` chạy trên staging. E2E 42/42 | `1458e96` |
 | 2026-12-07 | **Sửa bug + 2 tính năng**: BUG-021 (Cao), 022-025, 027-028 đã sửa; hỏi lại giao dịch trên 5 triệu; nhắc cập nhật ví sinh lời (migration chạy trên staging, production chờ Q23). E2E 36/36 | (commit này) |
 | 2026-12-07 | **Staging + E2E**: project Supabase staging, E2E chạy được không cần Docker (24/24 pass), test tái hiện BUG-021 (đỏ có chủ đích), tìm ra BUG-026 (`next dev` rò worker, nguyên nhân hết RAM) | (commit này) |

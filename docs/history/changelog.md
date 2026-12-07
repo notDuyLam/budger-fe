@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-07: Triển khai production (đóng giai đoạn sửa bug)
+
+- **Sao lưu**: tải toàn bộ dữ liệu production về máy (chỉ đọc): 22 ví, 103 giao dịch, 61 danh mục, 15 đối tác, 74 tin chat.
+  Lưu ở `E:\Projects\budger\backups\prod-2026-12-07\` (ngoài repo, không commit).
+- **Migration**: đánh dấu baseline là đã có (production vốn có schema đó), rồi chạy 4 migration: cột nguồn giao dịch,
+  logic tiền trong DB, ví sinh lời, luật xóa ví và lưu chống trùng. Chạy trên dữ liệu hiện có, không reset (Q18).
+- **Kiểm tra**: số dư 22/22 ví trước và sau migration **khớp tuyệt đối**.
+- **Code**: merge `overhaul` vào `main` (fast-forward), Vercel tự deploy.
+- **Còn lại**: anh dùng thử bản thật để nghiệm thu. Bug mức Thấp còn mở xem `docs/bugs/BUG-LIST.md`.
+- Ghi chú: project production từng bị Supabase tạm dừng (gói miễn phí, lâu không dùng); anh đã bật lại.
+
 ## 2026-12-07: Báo cáo chốt giai đoạn tìm và sửa bug (B1-B3)
 
 **Đã làm gì**
