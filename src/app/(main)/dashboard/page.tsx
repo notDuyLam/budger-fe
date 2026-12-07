@@ -96,7 +96,6 @@ export default function Dashboard() {
   const [isHidden, setIsHidden] = useState(false);
   // Tạm hiện số dư ví ẩn / ví che số dư trên màn hình chính. Không lưu: tải lại trang là ẩn lại.
   const [revealHidden, setRevealHidden] = useState(false);
-  const [isBalanceMasked, setIsBalanceMasked] = useState(false);
   const [isInterestBearing, setIsInterestBearing] = useState(false);
   // Ví sinh lời: id ví → lần cập nhật số dư gần nhất (ADJUSTMENT hoặc giao dịch đồng bộ ngân hàng)
   const [lastBalanceSync, setLastBalanceSync] = useState<Record<string, string>>({});
@@ -278,7 +277,7 @@ export default function Dashboard() {
         initialBalance: isCreditCard ? 0 : balanceVal,
         isCreditCard,
         isHidden,
-        isBalanceMasked,
+        isBalanceMasked: false,
         color: selectedColor,
         icon: selectedIcon,
       });
@@ -288,7 +287,6 @@ export default function Dashboard() {
       setStartingBalance("");
       setIsCreditCard(false);
       setIsHidden(false);
-      setIsBalanceMasked(false);
       setSelectedColor("from-emerald-500 to-teal-600");
       setSelectedIcon("Wallet");
       fetchDashboardData();
@@ -343,7 +341,7 @@ export default function Dashboard() {
             name: walletName.trim(),
             is_credit_card: isCreditCard,
             is_hidden: isHidden,
-            is_balance_masked: isBalanceMasked,
+            is_balance_masked: false, // bỏ cờ "Mask Balance" (2026-12-07): lưu ví là gỡ cờ cũ, chỉ còn "Hide Wallet"
             // Chỉ gửi khi đổi: production chưa chạy migration thì sửa ví thường vẫn chạy (reviewer 2026-12-07 #1).
             ...(isInterestBearing !== !!editingWallet.is_interest_bearing ? { is_interest_bearing: isInterestBearing } : {}),
             color: selectedColor,
@@ -368,7 +366,6 @@ export default function Dashboard() {
       setStartingBalance("");
       setIsCreditCard(false);
       setIsHidden(false);
-      setIsBalanceMasked(false);
       setSelectedColor("from-emerald-500 to-teal-600");
       setSelectedIcon("Wallet");
       fetchDashboardData();
@@ -513,7 +510,6 @@ export default function Dashboard() {
                         setStartingBalance(wallet.balance.toString());
                         setIsCreditCard(wallet.is_credit_card || false);
                         setIsHidden(wallet.is_hidden || false);
-                        setIsBalanceMasked(wallet.is_balance_masked || false);
                         setIsInterestBearing(wallet.is_interest_bearing || false);
                         setSelectedColor(wallet.color || "from-emerald-500 to-teal-600");
                         setSelectedIcon(wallet.icon || "Wallet");
@@ -731,7 +727,7 @@ export default function Dashboard() {
                   />
                   <div className="flex flex-col">
                     <span className="text-[11px] font-bold">Hide Wallet</span>
-                    <span className="text-[8px] text-muted-foreground">Exclude from Net Worth</span>
+                    <span className="text-[8px] text-muted-foreground">Mask balance, exclude from Net Worth</span>
                   </div>
                 </label>
               </div>
@@ -865,7 +861,6 @@ export default function Dashboard() {
                         setStartingBalance(selected.balance.toString());
                         setIsCreditCard(selected.is_credit_card || false);
                         setIsHidden(selected.is_hidden || false);
-                        setIsBalanceMasked(selected.is_balance_masked || false);
                         setIsInterestBearing(selected.is_interest_bearing || false);
                         setSelectedColor(selected.color || "from-emerald-500 to-teal-600");
                         setSelectedIcon(selected.icon || "Wallet");
@@ -902,29 +897,7 @@ export default function Dashboard() {
                     />
                     <div className="flex flex-col">
                       <span className="text-[10px] font-bold">Hide Wallet</span>
-                      <span className="text-[7px] text-muted-foreground">Exclude from Net Worth</span>
-                    </div>
-                  </label>
-                </div>
-
-                {/* Mask Balance Toggle */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-background border border-border">
-                  <label className="flex items-center gap-3 cursor-pointer w-full">
-                    <div className="relative">
-                      <input
-                        type="checkbox"
-                        className="sr-only peer"
-                        checked={isBalanceMasked}
-                        onChange={(e) => setIsBalanceMasked(e.target.checked)}
-                      />
-                      <div className="w-8 h-4.5 rounded-full border border-border bg-muted peer-checked:bg-emerald-500 peer-checked:border-emerald-500 transition-all" />
-                      <div className="absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-3.5" />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-bold flex items-center gap-1">
-                        <EyeOff className="h-3 w-3" /> Mask Balance
-                      </span>
-                      <span className="text-[7px] text-muted-foreground">Hide balance amount with ••••••</span>
+                      <span className="text-[7px] text-muted-foreground">Mask balance, exclude from Net Worth</span>
                     </div>
                   </label>
                 </div>

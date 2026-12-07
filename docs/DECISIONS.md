@@ -77,3 +77,4 @@
 | 2026-12-07 | BUG-015: mã lần lưu do `saveTransactions` tự quản lý (dùng lại chỉ khi gửi lại đúng nội dung sau lỗi mạng) | Mọi nơi gọi lưu đều được chống trùng; sửa nội dung thì là lần lưu mới, không bị trả nhầm kết quả cũ |
 | 2026-12-07 | BUG-010: ví chỉ có dòng ADJUSTMENT vẫn xóa được | Tạo ví nhầm kèm số dư ban đầu thì xóa được; không ảnh hưởng ví khác |
 | 2026-12-07 | Nút "Show hidden" trên Dashboard hiện cả ví ẩn lẫn ví che số dư, không lưu trạng thái (tải lại là che lại) | Hai loại đều hiện `••••••` giống nhau nên người dùng coi là một; không lưu để người đứng cạnh không vô tình thấy số dư khi mở app |
+| 2026-12-07 | Form ví chỉ giữ "Hide Wallet", bỏ "Mask Balance" (người dùng yêu cầu giữ một) | "Hide Wallet" làm được nhiều hơn (che số, loại khỏi tổng, cất ví không xóa được). Production 0 ví che số dư nên không đổi dữ liệu; cột DB giữ nguyên, không migration |

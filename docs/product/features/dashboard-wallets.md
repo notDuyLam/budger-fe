@@ -21,8 +21,8 @@ Màn hình: `/dashboard`. Code: `src/app/(main)/dashboard/page.tsx`
 |---|---|
 | Tên, màu, icon | Người dùng chọn. Icon giới hạn trong bộ icon tài chính: ví, thẻ, điện thoại, sổ tiết kiệm |
 | `is_credit_card` | Thẻ tín dụng: **được phép âm**, bắt đầu từ 0 và âm dần theo chi tiêu. Trả thẻ là một giao dịch TRANSFER từ ví khác sang. Trả dư thì số dư dương và vẫn tính vào tổng tài sản |
-| `is_hidden` | Ví ẩn (sổ tiết kiệm, quỹ riêng): không tính vào tổng tài sản, **không xuất hiện khi chọn ví để tạo giao dịch** |
-| `is_balance_masked` | Che số dư thành `••••••` trên Dashboard (vẫn tính vào tổng tài sản) |
+| `is_hidden` | Công tắc **"Hide Wallet"**, công tắc ẩn/hiện **duy nhất** trong form ví. Ví ẩn (sổ tiết kiệm, quỹ riêng, ví không dùng nữa): che số dư `••••••`, không tính vào tổng tài sản, **không xuất hiện khi chọn ví để tạo giao dịch** |
+| `is_balance_masked` | Cột cũ (chỉ che số, vẫn tính vào tổng). **Đã bỏ công tắc** "Mask Balance" (2026-12-07); lưu form ví là gỡ cờ này. Cột vẫn giữ trong DB, không cần migration |
 | `is_interest_bearing` | Ví sinh lời ("Earns Interest"): bật nhắc cập nhật số dư sau 30 ngày |
 | `balance` | Do trigger DB tự cập nhật theo giao dịch. Client **không có quyền** ghi cột này. Sửa số dư trong form ví thì app tạo giao dịch `ADJUSTMENT` (hàm `adjust_wallet_balance`, có ô "Adjustment note") rồi mới lưu tên/cờ |
 
@@ -38,7 +38,7 @@ Màn hình: `/dashboard`. Code: `src/app/(main)/dashboard/page.tsx`
 Dựa trên Q3 = A, ARCHITECTURE 2.2.
 
 **Input**
-- Form sửa ví: tên, màu, icon, các cờ (thẻ tín dụng, ẩn, che số dư), **số dư mới**, ghi chú điều chỉnh (không bắt buộc).
+- Form sửa ví: tên, màu, icon, các cờ (thẻ tín dụng, ẩn ví, ví sinh lời), **số dư mới**, ghi chú điều chỉnh (không bắt buộc).
 - Form tạo ví: các trường trên + số dư ban đầu.
 
 **Output**
@@ -84,6 +84,8 @@ Yêu cầu người dùng sau khi dùng bản production: trước đây muốn 
    Không nhớ trạng thái: tải lại trang hoặc mở lại app thì mặc định che lại. Không có ví ẩn hay ví che số dư thì không hiện nút.
 4. **Điều không được làm**: không hiện ví ẩn trong ô chọn ví khi tạo giao dịch; không lưu trạng thái "đang hiện".
 - Kiểm: E2E `e2e/features-1207.spec.ts` "Nút 'Show hidden'" (mobile và PC).
+- Cùng đợt: bỏ công tắc "Mask Balance" trong form ví vì trùng với "Hide Wallet" và nút ngoài Dashboard (người dùng yêu cầu chỉ giữ một).
+  Production lúc đó có 5 ví ẩn, 0 ví che số dư, nên không ví nào đổi trạng thái.
 
 ## Vấn đề đã biết
 - ~~Sửa số dư trực tiếp không để lại dấu vết~~: đã sửa ở M2/M3, giờ tạo giao dịch ADJUSTMENT (Q3).

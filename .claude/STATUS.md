@@ -77,7 +77,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
-| 2026-12-07 | Nút "Show hidden" trên Dashboard: tạm hiện số dư ví ẩn / che số dư (yêu cầu sau khi dùng production). E2E 44/44 | (commit này) |
+| 2026-12-07 | Nút "Show hidden" trên Dashboard: tạm hiện số dư ví ẩn (yêu cầu sau khi dùng production); bỏ công tắc "Mask Balance" trùng lặp. E2E 44/44 | `a109b41` + commit này |
 | 2026-12-07 | **Triển khai production**: sao lưu, chạy 4 migration (baseline đánh dấu đã có), số dư 22/22 ví không đổi, merge `overhaul` vào `main` | (commit này) |
 | 2026-12-07 | **Hết bug Cao và Trung bình**: BUG-001, 008, 009, 010, 015 đã sửa, BUG-007 đóng (người dùng duyệt). Migration `20261207130000` chạy trên staging. E2E 42/42 | `1458e96` |
 | 2026-12-07 | **Sửa bug + 2 tính năng**: BUG-021 (Cao), 022-025, 027-028 đã sửa; hỏi lại giao dịch trên 5 triệu; nhắc cập nhật ví sinh lời (migration chạy trên staging, production chờ Q23). E2E 36/36 | (commit này) |

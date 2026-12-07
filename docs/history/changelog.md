@@ -12,6 +12,8 @@
   tiêu đề danh sách ví: bấm thì mọi ví ẩn và ví che số dư hiện số dư thật, bấm lại ("Hide balances") thì che lại.
 - Chỉ đổi cách hiển thị: không đổi cài đặt của ví, tổng tài sản không đổi, tải lại trang là che lại.
 - Test: Vitest 43/43, E2E 44/44 trên staging (thêm 1 kịch bản x 2 cỡ màn hình), lint không tăng (37), build pass.
+- Bỏ công tắc **"Mask Balance"** trong form ví vì trùng chức năng: chỉ còn **"Hide Wallet"** (che số dư và không tính vào tổng tài sản).
+  Production không có ví nào đang dùng "Mask Balance" nên không ví nào đổi trạng thái.
 - Không đổi DB, không cần migration.
 
 ## 2026-12-07: Triển khai production (đóng giai đoạn sửa bug)
