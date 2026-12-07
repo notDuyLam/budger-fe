@@ -76,4 +76,4 @@
 | 2026-12-07 | BUG-015: thêm hàm `save_transaction(JSONB, UUID)` bọc quanh hàm cũ thay vì sửa thân hàm cũ | Không đụng logic tiền đã có 163 test pgTAP; client cũ gọi 1 tham số vẫn chạy |
 | 2026-12-07 | BUG-015: mã lần lưu do `saveTransactions` tự quản lý (dùng lại chỉ khi gửi lại đúng nội dung sau lỗi mạng) | Mọi nơi gọi lưu đều được chống trùng; sửa nội dung thì là lần lưu mới, không bị trả nhầm kết quả cũ |
 | 2026-12-07 | BUG-010: ví chỉ có dòng ADJUSTMENT vẫn xóa được | Tạo ví nhầm kèm số dư ban đầu thì xóa được; không ảnh hưởng ví khác |
-
+| 2026-12-07 | Nút "Show hidden" trên Dashboard hiện cả ví ẩn lẫn ví che số dư, không lưu trạng thái (tải lại là che lại) | Hai loại đều hiện `••••••` giống nhau nên người dùng coi là một; không lưu để người đứng cạnh không vô tình thấy số dư khi mở app |

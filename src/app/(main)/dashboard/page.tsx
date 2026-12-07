@@ -94,6 +94,8 @@ export default function Dashboard() {
   const [adjustNote, setAdjustNote] = useState("");
   const [isCreditCard, setIsCreditCard] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
+  // Tạm hiện số dư ví ẩn / ví che số dư trên màn hình chính. Không lưu: tải lại trang là ẩn lại.
+  const [revealHidden, setRevealHidden] = useState(false);
   const [isBalanceMasked, setIsBalanceMasked] = useState(false);
   const [isInterestBearing, setIsInterestBearing] = useState(false);
   // Ví sinh lời: id ví → lần cập nhật số dư gần nhất (ADJUSTMENT hoặc giao dịch đồng bộ ngân hàng)
@@ -481,6 +483,18 @@ export default function Dashboard() {
                 <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Accounts & Wallets ({wallets.length})
                 </h3>
+                {wallets.some(w => w.is_hidden || w.is_balance_masked) && (
+                  <button
+                    type="button"
+                    data-testid="toggle-hidden-wallets"
+                    aria-pressed={revealHidden}
+                    onClick={() => setRevealHidden(v => !v)}
+                    className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground hover:text-foreground px-2 py-1 rounded-full border border-border bg-card"
+                  >
+                    {revealHidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    {revealHidden ? "Hide balances" : "Show hidden"}
+                  </button>
+                )}
               </div>
 
               {/* Responsive Container */}
@@ -530,7 +544,7 @@ export default function Dashboard() {
 
                       <div className="mt-auto">
                         <span className="text-[9px] text-white/60 block uppercase font-medium">Balance</span>
-                        {(wallet.is_hidden || wallet.is_balance_masked) ? (
+                        {(wallet.is_hidden || wallet.is_balance_masked) && !revealHidden ? (
                           <span className="text-base font-extrabold text-white/50 leading-none font-heading block mt-0.5 tracking-[0.2em]">••••••</span>
                         ) : (
                           <span className="text-base font-extrabold text-white leading-none font-heading block mt-0.5">

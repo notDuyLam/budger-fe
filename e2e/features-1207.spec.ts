@@ -114,3 +114,25 @@ test("Ví sinh lời: quá 30 ngày chưa cập nhật số dư thì có nhắc;
   await expectBalance(u.id, CASH, 1_005_000);
   await expect(page.getByTestId(`wallet-sync-due-${CASH}`)).toHaveCount(0);
 });
+
+test("Nút 'Show hidden' trên màn hình chính: hiện số dư ví ẩn, bấm lại thì ẩn lại; tổng tài sản không đổi", async ({ page }) => {
+  const { u, c, cashId } = await withCash("reveal", 1_234_000);
+  const { error } = await c.from("wallets").update({ is_hidden: true }).eq("id", cashId);
+  expect(error).toBeNull();
+
+  await login(page, u);
+  const card = page.getByTestId(`wallet-card-${CASH}`);
+  const toggle = page.getByTestId("toggle-hidden-wallets");
+  await expect(card).toContainText("••••••");
+  await expect(card).not.toContainText("1,234,000");
+  const netWorth = await page.getByText("Net Worth").locator("..").innerText();
+
+  await toggle.click();
+  await expect(card).toContainText("1,234,000");
+  expect(await page.getByText("Net Worth").locator("..").innerText()).toBe(netWorth);
+
+  await toggle.click();
+  await expect(card).toContainText("••••••");
+  await page.reload();
+  await expect(page.getByTestId(`wallet-card-${CASH}`)).toContainText("••••••");
+});

@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-07: Nút tạm hiện số dư ví ẩn
+
+- Anh dùng bản production và thấy phải bấm vào từng ví ẩn mới xem được số dư. Giờ Dashboard có nút **"Show hidden"** cạnh
+  tiêu đề danh sách ví: bấm thì mọi ví ẩn và ví che số dư hiện số dư thật, bấm lại ("Hide balances") thì che lại.
+- Chỉ đổi cách hiển thị: không đổi cài đặt của ví, tổng tài sản không đổi, tải lại trang là che lại.
+- Test: Vitest 43/43, E2E 44/44 trên staging (thêm 1 kịch bản x 2 cỡ màn hình), lint không tăng (37), build pass.
+- Không đổi DB, không cần migration.
+
 ## 2026-12-07: Triển khai production (đóng giai đoạn sửa bug)
 
 - **Sao lưu**: tải toàn bộ dữ liệu production về máy (chỉ đọc): 22 ví, 103 giao dịch, 61 danh mục, 15 đối tác, 74 tin chat.
