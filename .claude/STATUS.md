@@ -67,6 +67,7 @@
 - [ ] B3: sửa bug (Cao → Trung bình → Thấp), mỗi bug có test và commit. Đã có sẵn: BUG-001 đến BUG-009
 
 ### Triển khai (cổng nghiệm thu, phải hỏi trước)
+- [ ] **Chạy migration lên production TRƯỚC khi merge vào `main`** (gồm `20261207120000`: thiếu cột thì bật cờ ví sinh lời sẽ lỗi)
 - [ ] Dump và sao lưu production → hỏi: reset production trước hay chạy migration trên dữ liệu test hiện có → `migration repair` cho baseline
   → push migration → so số dư từng ví trước và sau (phải khớp tuyệt đối) → merge `overhaul` vào `main` → nghiệm thu
 

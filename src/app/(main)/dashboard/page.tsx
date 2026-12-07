@@ -126,15 +126,17 @@ export default function Dashboard() {
       // 1b. Ví sinh lời: tìm lần cập nhật số dư gần nhất để nhắc sau 30 ngày
       const interestIds = (walletsData || []).filter((w: Wallet) => w.is_interest_bearing).map((w: Wallet) => w.id);
       const syncMap: Record<string, string> = {};
-      if (interestIds.length > 0) {
-        const { data: syncRows } = await supabase
+      // Mỗi ví một truy vấn lấy 1 dòng mới nhất (một truy vấn chung bị PostgREST cắt ở 1000 dòng; reviewer 2026-12-07 #3).
+      await Promise.all(interestIds.map(async (id: string) => {
+        const { data: last } = await supabase
           .from("transactions")
-          .select("wallet_id, created_at")
-          .in("wallet_id", interestIds)
+          .select("created_at")
+          .eq("wallet_id", id)
           .or("type.eq.ADJUSTMENT,source.eq.notification")
-          .order("created_at", { ascending: false });
-        for (const r of syncRows || []) syncMap[r.wallet_id] ??= r.created_at;
-      }
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (last?.[0]) syncMap[id] = last[0].created_at;
+      }));
       setLastBalanceSync(syncMap);
 
       // 2. Fetch Recent 5 Transactions (joining wallet & category name)
@@ -340,7 +342,8 @@ export default function Dashboard() {
             is_credit_card: isCreditCard,
             is_hidden: isHidden,
             is_balance_masked: isBalanceMasked,
-            is_interest_bearing: isInterestBearing,
+            // Chỉ gửi khi đổi: production chưa chạy migration thì sửa ví thường vẫn chạy (reviewer 2026-12-07 #1).
+            ...(isInterestBearing !== !!editingWallet.is_interest_bearing ? { is_interest_bearing: isInterestBearing } : {}),
             color: selectedColor,
             icon: selectedIcon
           })

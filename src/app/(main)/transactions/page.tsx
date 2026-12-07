@@ -605,8 +605,8 @@ function TransactionsContent() {
       }
     };
 
-    // Sửa giao dịch cũ: chỉ hỏi khi số tiền đổi (sửa ghi chú của khoản 10 triệu thì không hỏi).
-    if (needsLargeConfirm(row.type, amt) && (!editingTx || Number(editingTx.amount) !== amt)) {
+    // Sửa giao dịch cũ: chỉ hỏi khi số tiền hoặc loại đổi (sửa ghi chú của khoản 10 triệu thì không hỏi).
+    if (needsLargeConfirm(row.type, amt) && (!editingTx || Number(editingTx.amount) !== amt || editingTx.type !== row.type)) {
       setLargeConfirm({ type: row.type, amount: amt, walletName: wallets.find(w => w.id === row.wallet_id)?.name || "", onConfirm: doSave });
     } else {
       await doSave();
@@ -968,7 +968,9 @@ function TransactionsContent() {
 
     if (needsLargeConfirm(card.type, Number(card.amount))) {
       const walletName = wallets.find(w => w.id === wId)?.name || card.wallet;
-      setLargeConfirm({ type: card.type, amount: Number(card.amount), walletName, onConfirm: confirmPartnerThenSave });
+      // Người khác trả hộ: ví không đổi, thực chất là đi vay, nên hỏi theo câu của DEBT_BORROWED.
+      const askType = card.type === "EXPENSE" && card.paid_on_behalf ? "DEBT_BORROWED" : card.type;
+      setLargeConfirm({ type: askType, amount: Number(card.amount), walletName: askType === card.type ? walletName : "", onConfirm: confirmPartnerThenSave });
     } else {
       await confirmPartnerThenSave();
     }

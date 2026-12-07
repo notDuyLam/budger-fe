@@ -171,3 +171,11 @@
   Kiểm: Vitest `aiErrorMessage`, E2E "Lỗi AI hiện câu dễ hiểu".
 - BUG-028: thẻ dùng màu theo theme (`bg-card`, `text-foreground`, `text-muted-foreground`). Kiểm: E2E "Thẻ AI ... Light mode".
 
+### Reviewer đợt sửa bug 2026-12-07 (0 cao)
+- #1 (Trung bình) Code lên trước migration thì sửa ví lỗi: đã sửa, chỉ gửi `is_interest_bearing` khi đổi; thêm vào checklist triển khai.
+- #2 (Thấp) Sửa giao dịch chỉ đổi loại không hỏi lại: đã sửa (hỏi khi số tiền hoặc loại đổi).
+- #3 (Thấp) Truy vấn nhắc ví sinh lời có thể bị cắt 1000 dòng: đã sửa (mỗi ví lấy 1 dòng).
+- #4 (Thấp) Không tắt được nhắc khi số dư vẫn đúng: chưa làm, BACKLOG R4 (cần duyệt vì đổi DB).
+- #5 (Thấp) Câu hỏi sai với khoản người khác trả hộ: đã sửa (hỏi như đi vay).
+- #6 (Thấp) Chốt chặn E2E tin giá trị tự khai: đã sửa (địa chỉ production phải đúng dạng, sai là dừng).
+

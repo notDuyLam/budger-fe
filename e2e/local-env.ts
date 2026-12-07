@@ -35,6 +35,9 @@ function getStagingSupabase(): LocalSupabase {
   if (!prodUrl) {
     throw new Error("Thiếu PRODUCTION_SUPABASE_URL trong .env.staging (địa chỉ production, để E2E tự dừng nếu trùng). Dừng E2E.");
   }
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(prodUrl.trim())) {
+    throw new Error("PRODUCTION_SUPABASE_URL không đúng dạng https://<20 ký tự>.supabase.co (gõ sai thì chốt chặn vô dụng). Dừng E2E.");
+  }
   const host = (u: string) => new URL(u).host;
   if (host(prodUrl) === host(url)) {
     throw new Error("`.env.staging` đang trỏ vào production (trùng PRODUCTION_SUPABASE_URL). Dừng E2E.");

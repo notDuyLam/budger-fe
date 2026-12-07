@@ -29,3 +29,10 @@
 | F2 | Một câu chat tạo nhiều giao dịch | Ví dụ "ăn sáng 30k, cà phê 25k" |
 | F3 | Chọn ngày giao dịch khác ngày tạo (ghi tay và AI) | Ví dụ "hôm qua ăn tối 150k" |
 | F4 | Ví mặc định cho AI khi câu chat không nói ví | Liên quan BUG-001 |
+
+## Sau đợt sửa bug 2026-12-07 (reviewer)
+| # | Việc | Mức | Ghi chú |
+|---|---|---|---|
+| R4 | Nút "Số dư vẫn đúng" cho ví sinh lời: tắt nhãn nhắc mà không cần đổi số dư | Thấp | Cần duyệt: thêm cột ngày kiểm hoặc ghi một dòng ADJUSTMENT 0đ (đổi DB) |
+| R7 | Bật cờ "Earns Interest" ngay lúc tạo ví | Thấp | Cần thêm tham số cho hàm `create_wallet` (đổi DB) |
+
