@@ -5,6 +5,7 @@ import {
   isReportable,
   MoneyError,
   needsLargeConfirm,
+  saveTransactions,
   openDebts,
   paidOnBehalfRows,
   parseVndInput,
@@ -38,7 +39,8 @@ describe("toMoneyError / describeMoneyError", () => {
   });
 
   it("mỗi mã của DB đều có câu riêng, không lộ mã thô", () => {
-    for (const code of ["INVALID_AMOUNT", "DEBT_HAS_REPAYMENTS", "DEBT_LOCKED", "CREDIT_FLAG_NEGATIVE", "REPAYMENT_TARGET_INVALID"]) {
+    for (const code of ["INVALID_AMOUNT", "DEBT_HAS_REPAYMENTS", "DEBT_LOCKED", "CREDIT_FLAG_NEGATIVE", "REPAYMENT_TARGET_INVALID",
+      "WALLET_HAS_TRANSACTIONS", "PARTNER_HAS_TRANSACTIONS"]) {
       const msg = describeMoneyError(new MoneyError(code));
       expect(msg).not.toContain(code);
       expect(msg.length).toBeGreaterThan(10);
@@ -53,7 +55,7 @@ describe("toMoneyError / describeMoneyError", () => {
   it("tràn số, sai định dạng, mất mạng có câu riêng", () => {
     expect(describeMoneyError({ message: "numeric field overflow", code: "22003" })).toBe("That amount is too large.");
     expect(toMoneyError({ message: "invalid input syntax for type uuid", code: "22P02" }).code).toBe("INVALID_PAYLOAD");
-    expect(describeMoneyError(new TypeError("Failed to fetch"))).toContain("check History before saving again");
+    expect(describeMoneyError(new TypeError("Failed to fetch"))).toContain("won't record it twice");
   });
 });
 
@@ -162,3 +164,36 @@ describe("isBalanceSyncDue", () => {
     expect(isBalanceSyncDue("2026-12-02T12:00:00Z", now)).toBe(false);
   });
 });
+
+describe("saveTransactions: mã chống trùng (BUG-015)", () => {
+  const row = { type: "EXPENSE" as const, amount: 30000, wallet_id: "w1", description: "cafe" };
+  const fakeClient = (results: { error: unknown }[]) => {
+    const ids: string[] = [];
+    const client = {
+      rpc: async (_fn: string, args: { p_request_id: string }) => {
+        ids.push(args.p_request_id);
+        const r = results.shift()!;
+        return { data: r.error ? null : ["t1"], error: r.error };
+      },
+    };
+    return { client: client as unknown as Parameters<typeof saveTransactions>[0], ids };
+  };
+
+  it("lỗi mạng rồi gửi lại cùng nội dung: dùng lại mã cũ; thành công xong thì lần sau mã mới", async () => {
+    const { client, ids } = fakeClient([{ error: { message: "TypeError: Failed to fetch" } }, { error: null }, { error: null }]);
+    await expect(saveTransactions(client, [row])).rejects.toMatchObject({ code: "NETWORK" });
+    await saveTransactions(client, [row]);
+    await saveTransactions(client, [row]);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+
+  it("DB trả lời lỗi, hoặc nội dung đổi: dùng mã mới", async () => {
+    const { client, ids } = fakeClient([{ error: { message: "INSUFFICIENT_BALANCE" } }, { error: { message: "Failed to fetch" } }, { error: null }]);
+    await expect(saveTransactions(client, [row])).rejects.toMatchObject({ code: "INSUFFICIENT_BALANCE" });
+    await expect(saveTransactions(client, [row])).rejects.toMatchObject({ code: "NETWORK" });
+    await saveTransactions(client, [{ ...row, amount: 40000 }]);
+    expect(new Set(ids).size).toBe(3);
+  });
+});
+

@@ -54,6 +54,7 @@ const KNOWN_CODES = new Set([
   "CATEGORY_NOT_OWNED", "PARTNER_NOT_OWNED", "PARTNER_REQUIRED", "REPAYMENT_TARGET_INVALID",
   "DEBT_HAS_REPAYMENTS", "DEBT_AMOUNT_BELOW_PAID", "DEBT_LOCKED", "INVALID_ADJUSTMENT",
   "CREDIT_FLAG_NEGATIVE", "SOURCE_NOT_ALLOWED", "TRANSACTION_NOT_FOUND", "WALLET_NOT_FOUND", "INVALID_PAYLOAD",
+  "WALLET_HAS_TRANSACTIONS", "PARTNER_HAS_TRANSACTIONS",
 ]);
 
 /** Chuyển lỗi PostgREST ({ message, details, code }) thành MoneyError có mã. */
@@ -124,6 +125,10 @@ export function describeMoneyError(err: unknown): string {
       return "This transaction no longer exists. Refresh and try again.";
     case "PERMISSION_DENIED":
       return "This change isn't allowed directly. Please use the form.";
+    case "WALLET_HAS_TRANSACTIONS":
+      return "This wallet already has transactions, so it can't be deleted (that would change your history). Turn on \"Hide Wallet\" instead.";
+    case "PARTNER_HAS_TRANSACTIONS":
+      return "This contact already has debts or repayments, so it can't be deleted.";
     case "LINKED_RECORDS":
       return "This item is linked to other records (for example repayments in another wallet) and can't be deleted yet.";
     case "INVALID_ADJUSTMENT":
@@ -133,8 +138,8 @@ export function describeMoneyError(err: unknown): string {
     case "AMOUNT_TOO_LARGE":
       return "That amount is too large.";
     case "NETWORK":
-      // Có thể DB đã lưu mà mất phản hồi: nhắc kiểm tra trước khi bấm lại (reviewer M3 #3, BUG-015).
-      return "Couldn't reach the server. Check your connection, and check History before saving again in case it was already saved.";
+      // Lưu giao dịch đã chống trùng (BUG-015): bấm Lưu lại với cùng nội dung không ghi 2 lần.
+      return "Couldn't reach the server. Check your connection and try again. Saving the same transaction again won't record it twice.";
     default:
       console.error("Unexpected error:", e.details.message ?? e);
       return "Something went wrong. Please try again.";
@@ -145,10 +150,21 @@ export function describeMoneyError(err: unknown): string {
 // Gọi hàm DB
 // ---------------------------------------------------------------------------------------------
 
+// BUG-015: lần lưu bị lỗi mạng có thể đã vào DB. Gửi lại ĐÚNG nội dung đó thì dùng lại mã cũ, DB trả kết quả lần trước.
+let pendingSave: { payload: string; requestId: string } | null = null;
+
 /** Lưu một hoặc nhiều dòng trong một lần (thành công hết hoặc không có gì thay đổi). Trả về id theo thứ tự. */
 export async function saveTransactions(client: SupabaseClient, rows: SaveRow[]): Promise<string[]> {
-  const { data, error } = await client.rpc("save_transaction", { p_rows: rows });
-  if (error) throw toMoneyError(error);
+  const payload = JSON.stringify(rows);
+  const requestId = pendingSave?.payload === payload ? pendingSave.requestId : crypto.randomUUID();
+  pendingSave = { payload, requestId };
+  const { data, error } = await client.rpc("save_transaction", { p_rows: rows, p_request_id: requestId });
+  if (error) {
+    const e = toMoneyError(error);
+    if (e.code !== "NETWORK") pendingSave = null; // DB đã trả lời lỗi: chắc chắn chưa lưu, lần sau là lần mới
+    throw e;
+  }
+  pendingSave = null;
   return (data as string[]) || [];
 }
 

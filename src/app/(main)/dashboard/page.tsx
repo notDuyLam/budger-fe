@@ -383,7 +383,7 @@ export default function Dashboard() {
   // CRUD: Delete Wallet
   const handleDeleteWallet = async (id: string) => {
     customToast.confirm(
-      "Are you sure you want to delete this wallet? All associated transactions will be deleted!",
+      "Delete this wallet? Wallets that already have transactions can't be deleted. You can hide them instead.",
       async () => {
         try {
           const { error } = await supabase
@@ -1030,7 +1030,7 @@ export default function Dashboard() {
                       type="button"
                       onClick={() => {
                         customToast.confirm(
-                          "Are you sure you want to delete this wallet? All associated transactions will be deleted!",
+                          "Delete this wallet? Wallets that already have transactions can't be deleted. You can hide them instead.",
                           async () => {
                             setSubmitting(true);
                             try {

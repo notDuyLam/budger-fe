@@ -66,18 +66,24 @@ describe("validateAndNormalize", () => {
     expect(norm({ type: "EXPENSE", amount: 1, wallet: "Cash", partner: "bảo", description: "x" }).partner).toBeNull();
   });
 
-  it("HIỆN TẠI (BUG-007): số tiền không hợp lệ bị đổi thành 0 thay vì báo lỗi", () => {
+  it("BUG-007: số tiền không hợp lệ thành 0; thẻ AI coi 0 là lỗi và khóa Lưu (E2E: AI trả nợ không có khoản nợ)", () => {
     expect(norm({ type: "EXPENSE", amount: "abc", wallet: "Cash", description: "x" }).amount).toBe(0);
     expect(norm({ type: "EXPENSE", amount: -5, wallet: "Cash", description: "x" }).amount).toBe(0);
   });
 
-  it("HIỆN TẠI (BUG-008): loại giao dịch lạ bị đổi thành EXPENSE", () => {
-    expect(norm({ type: "GIFT", amount: 1, wallet: "Cash", description: "x" }).type).toBe("EXPENSE");
+  it("BUG-008: loại giao dịch lạ thì có câu lỗi (thẻ khóa Lưu); loại đúng thì không", () => {
+    const r = norm({ type: "GIFT", amount: 1, wallet: "Cash", description: "x" });
+    expect(r.error).toMatch(/couldn't tell what kind/);
+    expect(norm({ type: "INCOME", amount: 1, wallet: "Cash", description: "x" }).error).toBeNull();
   });
 
-  it("HIỆN TẠI (BUG-001/BUG-009): ví hoặc danh mục không khớp thì lấy cái đầu tiên", () => {
-    const r = norm({ type: "EXPENSE", amount: 1, wallet: "Techcombank", category: "Xăng", description: "x" });
-    expect(r.wallet).toBe("Cash");
-    expect(r.category).toBe("Ăn uống");
+  it("BUG-001: ví không khớp thì tạm lấy ví đầu tiên nhưng đánh dấu là đoán; khớp thì không", () => {
+    const r = norm({ type: "EXPENSE", amount: 1, wallet: "Techcombank", description: "x" });
+    expect(r).toMatchObject({ wallet: "Cash", wallet_guessed: true });
+    expect(norm({ type: "EXPENSE", amount: 1, wallet: "cash", description: "x" }).wallet_guessed).toBe(false);
+  });
+
+  it("BUG-009: danh mục không khớp thì để trống, không lấy danh mục đầu tiên", () => {
+    expect(norm({ type: "EXPENSE", amount: 1, wallet: "Cash", category: "Xăng", description: "x" }).category).toBeNull();
   });
 });

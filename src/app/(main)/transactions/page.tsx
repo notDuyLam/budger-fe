@@ -129,6 +129,8 @@ interface Message {
     /** Trả nợ: cách chia đã xem trước khi tạo thẻ (DB vẫn tự chia lại khi lưu). */
     repayment_plan?: { debt_id: string; amount: number; label: string }[];
     repayment_error?: string | null;
+    /** BUG-001: ví do app đoán (câu chat không nói ví) → thẻ cho đổi ví. */
+    wallet_guessed?: boolean;
     status: "pending" | "saved" | "cancelled";
   };
 }
@@ -762,6 +764,8 @@ function TransactionsContent() {
         ...(!(Number(result.amount) > 0)
           ? { repayment_error: `I couldn't read the amount. Try again with a number, e.g. "lunch 30k".` }
           : {}),
+        ...(result.error ? { repayment_error: result.error } : {}),
+        wallet_guessed: result.wallet_guessed === true,
         status: "pending" as const,
       };
 
@@ -880,7 +884,7 @@ function TransactionsContent() {
     }
     let cId: string | null = null;
     if ((card.type === "EXPENSE" || card.type === "INCOME") && card.category) {
-      cId = categories.find(c => c.name.toLowerCase() === card.category!.toLowerCase())?.id || categories[0]?.id || null;
+      cId = categories.find(c => c.name.toLowerCase() === card.category!.toLowerCase())?.id || null; // BUG-009: không đoán danh mục
     }
     const toWalletId = card.type === "TRANSFER" && card.to_wallet
       ? wallets.find(w => w.name.toLowerCase() === card.to_wallet!.toLowerCase())?.id || null
@@ -1580,10 +1584,28 @@ function TransactionsContent() {
                                 <span className="text-muted-foreground">Amount:</span>
                                 <span className="font-bold text-emerald-400 font-heading">{formatCurrency(msg.confirmationCard.amount)}</span>
                               </div>
-                              <div className="flex justify-between">
-                                <span className="text-muted-foreground">{msg.confirmationCard.type === "TRANSFER" ? "From Wallet:" : "Wallet:"}</span>
-                                <span className="font-medium text-emerald-400">{msg.confirmationCard.wallet}</span>
-                              </div>
+                              {msg.confirmationCard.wallet_guessed ? (
+                                <div className="flex items-center justify-between gap-2" data-testid="ai-wallet-guessed">
+                                  <span className="text-muted-foreground shrink-0">
+                                    {msg.confirmationCard.type === "TRANSFER" ? "From Wallet" : "Wallet"} <span className="text-amber-600 dark:text-amber-400 font-semibold">(guessed)</span>:
+                                  </span>
+                                  <div className="w-40">
+                                    <Select
+                                      testId="ai-wallet-select"
+                                      value={msg.confirmationCard.wallet}
+                                      onValueChange={(name) => setMessages((prev) => prev.map((m) => m.id === msg.id && m.confirmationCard
+                                        ? { ...m, confirmationCard: { ...m.confirmationCard, wallet: name } }
+                                        : m))}
+                                      options={wallets.filter(w => !w.is_hidden).map(w => ({ value: w.name, label: w.name }))}
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">{msg.confirmationCard.type === "TRANSFER" ? "From Wallet:" : "Wallet:"}</span>
+                                  <span className="font-medium text-emerald-400">{msg.confirmationCard.wallet}</span>
+                                </div>
+                              )}
                               {msg.confirmationCard.type === "TRANSFER" && msg.confirmationCard.to_wallet && (
                                 <div className="flex justify-between">
                                   <span className="text-muted-foreground">To Wallet:</span>

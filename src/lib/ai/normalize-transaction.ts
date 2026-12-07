@@ -23,7 +23,12 @@ export function cleanAndParseJSON(text: string) {
 export function validateAndNormalize(result: any, wallets: string[], categories: Category[], partners: string[]) {
   // Normalize type
   const allowedTypes = ["INCOME", "EXPENSE", "TRANSFER", "DEBT_LENT", "DEBT_BORROWED", "DEBT_REPAYMENT"];
-  const type = allowedTypes.includes(result.type) ? result.type : "EXPENSE";
+  // BUG-008: loại lạ không được âm thầm thành Chi. Giữ EXPENSE cho các bước sau, nhưng trả `error` để thẻ khóa nút Lưu.
+  const typeKnown = allowedTypes.includes(result.type);
+  const type = typeKnown ? result.type : "EXPENSE";
+  const error: string | null = typeKnown
+    ? null
+    : `I couldn't tell what kind of transaction this is. Try e.g. "spent 50k on lunch" or "got 2tr salary".`;
 
   // Normalize amount
   let amount = typeof result.amount === "number" ? result.amount : parseInt(result.amount, 10);
@@ -36,6 +41,8 @@ export function validateAndNormalize(result: any, wallets: string[], categories:
   const matchedWallet = wallets.find(
     (w) => w.toLowerCase() === wallet.toLowerCase()
   );
+  // BUG-001: câu chat không nói ví (hoặc nói ví không có) thì tạm lấy ví đầu tiên, nhưng đánh dấu là đoán để thẻ cho đổi.
+  const wallet_guessed = !matchedWallet && wallets.length > 0;
   if (matchedWallet) {
     wallet = matchedWallet;
   } else if (wallets.length > 0) {
@@ -67,10 +74,9 @@ export function validateAndNormalize(result: any, wallets: string[], categories:
     const matchedCategory = categories.find(
       (c) => c.name.toLowerCase() === rawCategory.toLowerCase()
     );
+    // BUG-009: không khớp thì để trống, không lấy danh mục đầu tiên (có thể là danh mục Thu cho một khoản Chi).
     if (matchedCategory) {
       category = matchedCategory.name;
-    } else if (categories.length > 0) {
-      category = categories[0].name;
     }
   }
 
@@ -133,5 +139,7 @@ export function validateAndNormalize(result: any, wallets: string[], categories:
     due_date,
     repayment_direction,
     paid_on_behalf,
+    wallet_guessed,
+    error,
   };
 }
