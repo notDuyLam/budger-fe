@@ -1,5 +1,7 @@
-// Lấy thông tin Supabase LOCAL cho E2E. Tuyệt đối không cho E2E chạy vào production.
+// Lấy thông tin Supabase cho E2E: LOCAL (Docker) hoặc STAGING (`E2E_TARGET=staging`, đọc `.env.staging`).
+// Tuyệt đối không cho E2E chạy vào production.
 import { execSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 
 export interface LocalSupabase {
   url: string;
@@ -7,7 +9,43 @@ export interface LocalSupabase {
   serviceRoleKey: string;
 }
 
+function readEnvFile(path: string): Record<string, string> {
+  const vars: Record<string, string> = {};
+  if (!existsSync(path)) return vars;
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*"?(.*?)"?\s*$/);
+    if (m) vars[m[1]] = m[2];
+  }
+  return vars;
+}
+
+export const isStaging = process.env.E2E_TARGET === "staging";
+
+/** Project Supabase staging: phải khác hẳn project trong `.env.local` (production). */
+function getStagingSupabase(): LocalSupabase {
+  const st = readEnvFile(".env.staging");
+  const url = st.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = st.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey = st.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !anonKey || !serviceRoleKey) {
+    throw new Error("Thiếu NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY trong .env.staging");
+  }
+  const prod = readEnvFile(".env.local");
+  const host = (u: string) => new URL(u).host;
+  if (prod.NEXT_PUBLIC_SUPABASE_URL && host(prod.NEXT_PUBLIC_SUPABASE_URL) === host(url)) {
+    throw new Error("`.env.staging` đang trỏ vào CÙNG project với `.env.local` (production). Dừng E2E.");
+  }
+  if (prod.NEXT_PUBLIC_SUPABASE_ANON_KEY === anonKey || prod.SUPABASE_SERVICE_ROLE_KEY === serviceRoleKey) {
+    throw new Error("`.env.staging` dùng key của production. Dừng E2E.");
+  }
+  return { url, anonKey, serviceRoleKey };
+}
+
+/** Host được phép gọi từ trình duyệt trong E2E (null = chặn mọi *.supabase.co). */
+export const allowedCloudHost = (): string | null => (isStaging ? new URL(getStagingSupabase().url).host : null);
+
 export function getLocalSupabase(): LocalSupabase {
+  if (isStaging) return getStagingSupabase();
   let out: string;
   try {
     out = execSync("npx supabase status -o env", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });

@@ -24,6 +24,7 @@
   (còn `.claude/skills/`, `.vscode/`, `skills-lock.json` chưa track, là đồ của agent và editor, cứ để nguyên).
 
 ### Môi trường để chạy được
+- **Staging (từ 2026-12-07):** agent chạy được E2E bằng `E2E_TARGET=staging npx playwright test` (`.env.staging`, không commit). pgTAP vẫn do người dùng chạy.
 - Agent chỉ chạy `npm test` (Vitest), `npm run lint`, `npm run build`. **Cấm chạy test cần Docker** (`test:db`, `test:e2e`, `supabase start`) từ 2026-11-16: làm máy hết RAM. Agent chỉ chạy `npm test`, `npm run lint`, `npm run build`. Cần kiểm DB/giao diện thì viết kịch bản test thủ công và nhờ người dùng chạy.
 - Lint đang có **37 lỗi** (từ trước đại tu, giảm dần khi viết lại code). Luật: không được tăng thêm, file mới phải sạch (BACKLOG K3).
 - **Cấm** dùng `--linked` với `test:db` hay `db reset`, vì sẽ chạm hoặc xóa production (`docs/reference/deployment.md`).
@@ -75,6 +76,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-12-07 | **Staging + E2E**: project Supabase staging, E2E chạy được không cần Docker (24/24 pass), test tái hiện BUG-021 (đỏ có chủ đích), tìm ra BUG-026 (`next dev` rò worker, nguyên nhân hết RAM) | (commit này) |
 | 2026-12-07 | **B1 xong**: kiểm lại 30 mục cũ bằng pgTAP/Vitest đã có và đọc code; 5 bug mới (BUG-021 Cao: đổi tab làm form nhảy ví); pgTAP 007 (RLS 3 bảng còn lại) chờ người dùng chạy; kịch bản K1-K7. Đã push nhánh `bank-sync-wip` lên GitHub | (commit này) |
 | 2026-11-16 | **M4 code xong**: proxy bảo vệ mọi route + kiểm hạn token, API AI trả 401, client gửi Bearer, quay lại đúng trang sau khi token hết hạn, chặn redirect ra ngoài. Luật mới: agent không chạy test cần Docker | (commit này) |
 | 2026-11-16 | **M3 xong**: form giao dịch, form ví, màn Nợ, thẻ AI gọi hàm DB; còn nợ / Partially paid / Adjustment; AI `repayment_direction`, Q21, Q22; E2E luồng tiền + D8 + Q21; reviewer 11 mục (0 cao; sửa 6, còn BUG-015 đến BUG-020) | (commit này) |

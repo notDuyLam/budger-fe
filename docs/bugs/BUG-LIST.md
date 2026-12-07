@@ -32,6 +32,7 @@
 | BUG-023 | Lịch sử chat: ngày mặc định tính theo UTC (mở trước 7h sáng ra ngày hôm qua); chế độ Năm/Tất cả chỉ lấy 250 tin cũ nhất | Thấp | Mới | AI | Test cũ (B1, mục B15) |
 | BUG-024 | Form tạo ví còn bong bóng "required" mặc định của trình duyệt thay vì lỗi dạng chữ | Thấp | Mới | Ví | Test cũ (B1, mục B17) |
 | BUG-025 | Form giao dịch còn 2 ô chọn HTML gốc (Debt Partner, Debt to repay), không dùng Select chung | Thấp | Mới | Giao dịch | Test cũ (B1, mục B18) |
+| BUG-026 | `npm run dev` (Turbopack) bỏ lại hàng trăm worker node khi dùng trình duyệt thật, ngốn RAM (845 worker, 9 GB) | Thấp | Đã xác nhận | Môi trường dev | Kịch bản T9 |
 
 ## Chi tiết
 
@@ -138,7 +139,8 @@
   thì giao dịch bị **chuyển sang ví khác**. Ngoài ra mọi trang tải lại toàn bộ dữ liệu mỗi lần đổi tab.
 - Hướng sửa đề xuất (giao diện, không đổi DB): chỉ chạy lại khi `user.id` đổi (không phải khi object `user` đổi), và chỉ đặt giá trị mặc định
   cho form khi mở form.
-- Bằng chứng: đọc code; kịch bản thủ công K2 trong `test-sessions.md` (buổi B1).
+- Bằng chứng: E2E `e2e/bugs.spec.ts` "BUG-021" (đánh dấu `test.fail` tới khi sửa). Chạy trên staging 2026-12-07: chọn "Bank",
+  phát sự kiện tab hiện lại, ví trong form nhảy về "Ví tiền mặt".
 - Sửa ở commit:
 
 ### BUG-022 đến BUG-025: phát hiện khi kiểm lại bug cũ (B1)
@@ -148,3 +150,11 @@
 - BUG-024: ô "Wallet Name" ở form tạo ví có thuộc tính `required`, trình duyệt chặn trước khi Zod chạy. Đề xuất: bỏ `required`.
 - BUG-025: thay 2 `<select>` bằng `Select` trong `components/ui/select.tsx` (giữ `data-testid` cho E2E).
 
+
+### BUG-026: `npm run dev` bỏ lại hàng trăm worker node
+- Mức: Thấp (chỉ ảnh hưởng máy dev, không ảnh hưởng app thật trên Vercel)      - Trạng thái: Đã xác nhận
+- Khu vực: môi trường dev (Next 16.2.9 + Turbopack)      - Nguồn: kịch bản T9, gặp lại khi chạy E2E ngày 2026-12-07
+- Thực tế: một lượt E2E 1,4 phút với `next dev` để lại 845 process `node .next/dev/build/<hash>.js` mồ côi, chiếm 9,4 GB RAM.
+  Mở trang bằng curl thì chỉ có 1 worker, nên lỗi chỉ hiện khi trình duyệt thật tải trang. Log có cảnh báo Turbopack đã xóa cache vì lỗi nội bộ.
+- Đã giảm nhẹ: E2E chạy bằng bản build (`next build && next start`), không còn sót process.
+- Đề xuất: thử `next dev --webpack`, hoặc nâng Next khi có bản vá. Dọn tay: tắt mọi process node có `.next\dev\build` trong dòng lệnh.

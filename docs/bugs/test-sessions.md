@@ -12,6 +12,16 @@
 - Commit: <hash>
 ```
 
+## 2026-12-07: E2E lần đầu trên Supabase staging
+- Môi trường: project Supabase staging (schema = 3 migration của `overhaul`), bản build Next (`next build && next start`), Chromium, viewport 390px và 1440px.
+- Phạm vi: toàn bộ E2E có sẵn (đăng nhập A1-A5, luồng tiền, AI mock D8/Q21) + test tái hiện BUG-021.
+- Cách test: `E2E_TARGET=staging npx playwright test`.
+- Kết quả: **24/24 pass** (12 mobile + 12 PC; lần trước chưa chạy lại được sau khi sửa theo reviewer M3). Test BUG-021: lỗi **tái hiện được**
+  trên cả 2 viewport (đánh dấu `test.fail`). Sau lượt chạy không còn process node nào sót lại.
+- T9 (kịch bản thủ công cũ): **Lỗi**, xác nhận bằng máy. Lượt chạy đầu với `next dev` để lại 845 worker node, 9,4 GB RAM → BUG-026.
+- Chưa chạy: pgTAP 007 trên staging (lệnh bị chặn trên máy agent, chờ người dùng quyết).
+- Bug tìm ra: BUG-026. Xác nhận BUG-021.
+
 ## 2026-12-07: B1, kiểm lại 30 bug và yêu cầu cũ
 - Môi trường: không chạy Docker (DECISIONS 2026-11-16). Dùng kết quả pgTAP 163/163 lần cuối (DB không đổi từ đó), Vitest, và đọc code.
 - Phạm vi: toàn bộ `old-bugs-recheck.md` (A1-A5, B1-B25). Kết quả từng mục ghi trong file đó.
@@ -45,5 +55,5 @@
 | T6 | Chat AI: "nợ Bảo 30k tiền bánh mì" → Save → Yes, Create | 2 dòng (chi + đi vay), số dư ví không đổi | |
 | T7 | Đăng xuất, gõ thẳng `/categories` | Về `/login`; đăng nhập xong quay lại `/categories` | |
 | T8 | Để tab mở hơn 1 giờ (hoặc hôm sau) rồi bấm sang trang khác | Vẫn vào được, không bị bắt đăng nhập lại | |
-| T9 | Trong lúc chạy `npm run dev`, mở Task Manager | Số process Node không tăng mãi (lần E2E cuối dev server tự đẻ hàng trăm process và hết RAM) | |
+| T9 | Trong lúc chạy `npm run dev`, mở Task Manager | Số process Node không tăng mãi (lần E2E cuối dev server tự đẻ hàng trăm process và hết RAM) || Lỗi (agent kiểm 2026-12-07) → BUG-026 |
 

@@ -5,6 +5,7 @@ Cách ghi bug: `docs/bugs/README.md`. Commit theo luật trong `CLAUDE.md`.
 ## Nguyên tắc chung
 - **Không bao giờ test trên dữ liệu production.**
 - **Cấm chạy test cần Docker** (`test:db`, `test:e2e`, `supabase start`) từ 2026-11-16: làm máy hết RAM. Agent chỉ chạy `npm test`, `npm run lint`, `npm run build`. Cần kiểm DB/giao diện thì viết kịch bản test thủ công và nhờ người dùng chạy. Kịch bản thủ công ghi vào `docs/bugs/test-sessions.md`, kết quả do người dùng báo lại.
+  **Được** chạy E2E trên project Supabase staging (không cần Docker, từ 2026-12-07): `E2E_TARGET=staging npx playwright test` (đọc `.env.staging`, tự dừng nếu trùng production; server E2E là bản build, không phải `next dev`). pgTAP vẫn do người dùng chạy.
 - Ưu tiên test **tự động**, chạy lại được:
   - DB (trigger, hàm, RLS): pgTAP, chạy bằng `npm run test:db`.
   - Logic TypeScript: Vitest, chạy bằng `npm test`.

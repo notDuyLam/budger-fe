@@ -63,3 +63,7 @@
 | 2026-11-16 | M4: `/api/chat`, `/api/suggest-icon` gọi `supabase.auth.getUser(token)` bằng anon key, trả 401 khi thiếu hoặc sai token; client gửi `Authorization: Bearer` qua hàm `authHeaders()` | Spec auth-account.md. Không cần service role cho việc xác thực |
 | 2026-11-16 | M4: E2E A4 kiểm "đã qua xác thực" bằng request thiếu nội dung (nhận 400) thay vì gọi Gemini thật | Không tốn quota, không gửi dữ liệu ra ngoài khi test |
 | 2026-11-16 | Người dùng yêu cầu: agent không chạy test cần Docker (pgTAP, Playwright); cần kiểm thì viết kịch bản thủ công để người dùng chạy | Dev server + Docker làm máy hết RAM (E2E lần cuối của M3/M4 không chạy được). Lần chạy cuối có kết quả: pgTAP 163/163 (2026-11-16), E2E 12/12 (trước khi sửa theo reviewer M3) |
+| 2026-12-07 | Có project Supabase **staging** riêng (người dùng tạo). Thông tin nằm trong `.env.staging` (không commit). Schema đẩy bằng `supabase db push --db-url` (không `link`, không `--linked`) | Test giao diện thật mà không cần Docker, không chạm production |
+| 2026-12-07 | E2E chạy với staging qua `E2E_TARGET=staging`; `e2e/local-env.ts` dừng nếu URL hoặc key trùng `.env.local`; trình duyệt chỉ được gọi đúng host staging | Hai lớp chặn để E2E không bao giờ chạy vào production |
+| 2026-12-07 | Server của E2E là bản build (`next build && next start`) thay cho `next dev` | `next dev` để lại 845 worker, 9 GB RAM (BUG-026) |
+| 2026-12-07 | Test tái hiện bug đặt trong `e2e/bugs.spec.ts`, bug chưa sửa thì đánh dấu `test.fail` | Bộ test vẫn xanh, sửa xong chỉ cần bỏ một dòng |
