@@ -38,3 +38,11 @@ _Không có câu nào đang chờ._
 | Q21 | "nợ Bảo 30k tiền bánh mì" (người khác trả hộ) | A: AI tạo 2 dòng trên một thẻ, lưu cùng lúc: chi 30k + đi vay 30k | 2026-11-15 | Làm ở M3. Spec: `product/features/ai-assistant.md` |
 | Q22 | "ăn tối 200k, được bao 100k bởi Thư" | A: 1 dòng chi 100k, ghi chú "Thư bao 100k" | 2026-11-15 | Spec: `product/features/ai-assistant.md` |
 | Q23 | Migration ví sinh lời lên production lúc nào | A: chạy cùng đợt triển khai đại tu, sau nghiệm thu và sao lưu, **trước** khi merge vào `main` | 2026-12-07 | Áp dụng cho cả migration `20261207130000` (BUG-010, BUG-015). Ghi trong checklist triển khai (STATUS) |
+| Q24 | Đồng bộ ngân hàng: tự lưu hay chờ xác nhận | A: tự lưu, gắn nhãn "Synced"; không đọc được thì vào Unparsed | 2026-12-08 | |
+| Q25 | Trùng với giao dịch người dùng tự ghi | A: cùng ví, cùng loại, cùng số tiền trong ±2 giờ thì không tạo mới, gắn nhãn "đã khớp ngân hàng" cho dòng tự ghi; mỗi dòng chỉ khớp một lần | 2026-12-08 | Có thể chỉnh sau khi có mẫu thật |
+| Q26 | Edge function ghi giao dịch thế nào | A: hàm DB riêng `save_synced_transaction(user_id, …)`, chỉ service role gọi được, chứa luôn logic khớp trùng Q25 | 2026-12-08 | Thay đổi DB |
+| Q28 | Mẫu khớp nhưng chưa gắn ví (hoặc ví đã xóa) | A: không lưu, đưa vào Unparsed với lý do | 2026-12-08 | |
+| Q29 | Danh mục của giao dịch đồng bộ | A: mẫu gắn danh mục (tùy chọn), không có thì "Uncategorized" + nhắc trên Dashboard. Không gửi thông báo lên Gemini | 2026-12-08 | |
+| Q30 | Chuyển tiền giữa hai ví của mình | A: giai đoạn đầu dùng mẫu "ignore" cho chuyển nội bộ, người dùng tự ghi giao dịch chuyển ví. Tự ghép 2 thông báo để giai đoạn sau | 2026-12-08 | |
+| Q31 | Chống trùng khi thông báo không có mã giao dịch/số dư | A: cùng nội dung trong 10 phút là trùng; khoản bị bỏ vẫn xem được để khôi phục | 2026-12-08 | Bổ sung cho Q6 |
+| Q27 | Thông báo đồng bộ thuộc tài khoản nào | A: mỗi tài khoản một khóa bí mật riêng, tạo và đổi ở trang cài đặt; bỏ `MY_USER_ID` cố định | 2026-12-08 | Thêm bảng khóa (thay đổi DB) |

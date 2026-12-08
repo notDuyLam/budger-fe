@@ -34,7 +34,8 @@
 ## 2. Bước tiếp theo
 
 1. **Đã triển khai production** (2026-12-07). Người dùng dùng thử bản thật trên Vercel để nghiệm thu.
-2. Sau nghiệm thu: bug mức Thấp còn mở (`docs/bugs/BUG-LIST.md`), BACKLOG R4/R7, rồi quay lại đồng bộ ngân hàng (cần người dùng duyệt).
+2. **Đồng bộ ngân hàng** (người dùng cho bắt đầu 2026-12-08): đã duyệt Q24-Q31. Tiếp: nhận mẫu thông báo thật + thông tin app chuyển tiếp → viết spec `product/features/bank-notification-sync.md`, chốt luồng 3 ARCHITECTURE, chia mốc → người dùng duyệt → code.
+3. Còn lại: bug mức Thấp (`docs/bugs/BUG-LIST.md`), BACKLOG R4/R7.
 
 ---
 
@@ -42,6 +43,7 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
+| Đồng bộ ngân hàng | Mẫu thông báo thật (D6), tên app chuyển tiếp + loại điện thoại | Spec phần bóc tách và chống trùng |
 
 ---
 
