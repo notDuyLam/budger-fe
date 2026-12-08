@@ -1,0 +1,228 @@
+"use client";
+
+// Màn Bank Sync (spec: docs/product/features/bank-notification-sync.md).
+// S1: khóa đồng bộ + danh sách thông báo đã nhận. Mẫu bóc tách thêm ở S2.
+// Đọc/ghi thẳng qua Supabase (anon key + RLS), không dùng service role.
+import React, { useCallback, useEffect, useState } from "react";
+import { Copy, KeyRound, Loader2, RefreshCw, Trash2, Smartphone } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/shared/AuthProvider";
+import { customToast } from "@/components/ui/custom-toast";
+
+interface RawNotification {
+  id: string;
+  app: string;
+  text: string;
+  received_at: string;
+  status: "pending" | "unparsed" | "ignored" | "duplicate" | "created" | "matched";
+  reason: string | null;
+}
+
+const STATUS_LABEL: Record<RawNotification["status"], { label: string; cls: string }> = {
+  pending: { label: "Received", cls: "bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20" },
+  unparsed: { label: "Unparsed", cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20" },
+  ignored: { label: "Ignored", cls: "bg-slate-500/10 text-slate-500 border-slate-500/20" },
+  duplicate: { label: "Duplicate", cls: "bg-slate-500/10 text-slate-500 border-slate-500/20" },
+  created: { label: "Synced", cls: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20" },
+  matched: { label: "Matched", cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" },
+};
+
+const ENDPOINT = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/notify`;
+
+export default function BankSyncPage() {
+  const { user } = useAuth();
+  const [keyCreatedAt, setKeyCreatedAt] = useState<string | null>(null);
+  const [newKey, setNewKey] = useState<string | null>(null); // chỉ hiện một lần sau khi tạo
+  const [confirmRotate, setConfirmRotate] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const [items, setItems] = useState<RawNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [keyRes, listRes] = await Promise.all([
+      supabase.from("sync_keys").select("created_at").maybeSingle(),
+      supabase
+        .from("raw_notifications")
+        .select("id, app, text, received_at, status, reason")
+        .order("received_at", { ascending: false })
+        .limit(100),
+    ]);
+    if (keyRes.error || listRes.error) customToast.error("Failed to load bank sync data.");
+    setKeyCreatedAt(keyRes.data?.created_at ?? null);
+    setItems((listRes.data as RawNotification[]) ?? []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu lần đầu khi đã đăng nhập
+    if (user) load();
+  }, [user, load]);
+
+  const rotateKey = async () => {
+    if (keyCreatedAt && !confirmRotate) {
+      setConfirmRotate(true);
+      return;
+    }
+    setRotating(true);
+    const { data, error } = await supabase.rpc("rotate_sync_key");
+    setRotating(false);
+    setConfirmRotate(false);
+    if (error || typeof data !== "string") {
+      customToast.error("Could not create a sync key. Please try again.");
+      return;
+    }
+    setNewKey(data);
+    setKeyCreatedAt(new Date().toISOString());
+  };
+
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      customToast.success(`${what} copied.`);
+    } catch {
+      customToast.error("Copy failed. Select the text and copy it manually.");
+    }
+  };
+
+  const remove = async (id: string) => {
+    const { error } = await supabase.from("raw_notifications").delete().eq("id", id);
+    if (error) {
+      customToast.error("Could not delete this notification.");
+      return;
+    }
+    setItems((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  return (
+    <div className="flex-1 space-y-6 relative text-foreground font-sans">
+      <div className="rounded-3xl bg-card border border-border p-6 relative overflow-hidden shadow-sm">
+        <p className="text-xs font-bold text-muted-foreground tracking-wide uppercase">Automation</p>
+        <h1 className="text-2xl font-extrabold tracking-tight font-heading mt-2">Bank Sync</h1>
+        <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
+          Your phone forwards bank notifications here. Each one is stored exactly as received.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+        {/* Khóa đồng bộ */}
+        <div className="md:col-span-2 space-y-4">
+          <section className="bg-card border border-border rounded-3xl p-6 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold font-heading border-b border-border pb-3 flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-emerald-500" /> Sync key
+            </h3>
+            <p className="text-xs text-muted-foreground" data-testid="sync-key-status">
+              {keyCreatedAt
+                ? `Active key created ${new Date(keyCreatedAt).toLocaleString("en-GB")}.`
+                : "No sync key yet. Create one, then paste it into MacroDroid on your phone."}
+            </p>
+
+            {newKey && (
+              <div className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
+                <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  Copy this key now. It will not be shown again.
+                </p>
+                <code data-testid="sync-key-value" className="block text-[11px] break-all bg-background border border-border rounded-xl p-2">
+                  {newKey}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => copy(newKey, "Key")}
+                  className="w-full py-2 rounded-xl border border-border text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-accent/40 cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy key
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={rotateKey}
+              disabled={rotating}
+              className={`w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                confirmRotate ? "bg-rose-500 text-white hover:bg-rose-600" : "bg-emerald-500 text-white hover:bg-emerald-600"
+              }`}
+            >
+              {rotating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              {!keyCreatedAt ? "Create sync key" : confirmRotate ? "Click again: the old key stops working" : "Create new key"}
+            </button>
+
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Phone setup</span>
+              <ol className="text-[11px] text-muted-foreground list-decimal pl-4 space-y-1">
+                <li>MacroDroid trigger: Notification Received from your bank apps.</li>
+                <li>Action: HTTP Request, method POST, to the URL below.</li>
+                <li>Header <code>x-sync-key</code> = your key.</li>
+                <li>
+                  Body as form fields (<code>application/x-www-form-urlencoded</code>): <code>app</code>, <code>title</code>,{" "}
+                  <code>text</code> = the notification&apos;s app name, title and text.
+                </li>
+              </ol>
+              <div className="flex gap-2">
+                <code className="flex-1 text-[10px] break-all bg-background border border-border rounded-xl p-2">{ENDPOINT}</code>
+                <button
+                  type="button"
+                  aria-label="Copy URL"
+                  onClick={() => copy(ENDPOINT, "URL")}
+                  className="px-3 rounded-xl border border-border hover:bg-accent/40 cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Thông báo đã nhận */}
+        <section className="md:col-span-3 bg-card border border-border rounded-3xl p-6 shadow-sm">
+          <h3 className="text-sm font-bold font-heading border-b border-border pb-3 mb-4 flex items-center gap-2">
+            <Smartphone className="h-4 w-4 text-emerald-500" /> Received notifications
+            <button
+              type="button"
+              onClick={load}
+              aria-label="Refresh"
+              className="ml-auto p-1.5 rounded-lg hover:bg-accent/40 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          </h3>
+
+          {loading && items.length === 0 ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-emerald-500" />
+            </div>
+          ) : items.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-8 text-center">
+              Nothing received yet. Once your phone is set up, new bank notifications appear here.
+            </p>
+          ) : (
+            <ul className="space-y-3" data-testid="raw-list">
+              {items.map((n) => {
+                const s = STATUS_LABEL[n.status];
+                return (
+                  <li key={n.id} className="border border-border rounded-2xl p-3 space-y-1.5">
+                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                      <span className="font-bold text-foreground">{n.app}</span>
+                      <span>{new Date(n.received_at).toLocaleString("en-GB")}</span>
+                      <span className={`ml-auto font-semibold border px-1.5 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>
+                      <button
+                        type="button"
+                        aria-label="Delete notification"
+                        onClick={() => remove(n.id)}
+                        className="p-1 rounded-lg hover:bg-rose-500/10 text-muted-foreground hover:text-rose-500 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-xs break-words">{n.text}</p>
+                    {n.reason && <p className="text-[10px] text-amber-600 dark:text-amber-400">{n.reason}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

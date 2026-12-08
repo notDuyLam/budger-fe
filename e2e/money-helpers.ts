@@ -6,6 +6,8 @@ import { getLocalSupabase } from "./local-env";
 
 const local = getLocalSupabase();
 
+export const functionsUrl = `${local.url}/functions/v1`;
+
 export const admin: SupabaseClient = createClient(local.url, local.serviceRoleKey, { auth: { persistSession: false } });
 
 export interface TestUser {

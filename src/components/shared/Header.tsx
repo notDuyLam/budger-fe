@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import { Bell, User, Sun, Moon, LogOut } from "lucide-react";
 import { useAuth } from "@/components/shared/AuthProvider";
 
@@ -85,11 +86,14 @@ export default function Header() {
           )}
         </button>
 
-        {/* Mock Notification */}
-        <button className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground transition-colors">
+        {/* Bank Sync (vào được cả trên mobile, BottomNav đã đủ 5 mục) */}
+        <Link
+          href="/bank-sync"
+          aria-label="Bank Sync"
+          className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground transition-colors"
+        >
           <Bell className="h-4 w-4" />
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500" />
-        </button>
+        </Link>
 
         {/* Profile Avatar & Interactive Dropdown Menu */}
         <div className="relative" ref={profileMenuRef}>

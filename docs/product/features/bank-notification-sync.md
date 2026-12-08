@@ -62,7 +62,8 @@ toàn và chưa rõ đã deploy tới đâu. Vì vậy mình đề xuất **chư
 
 ### 1. Input
 - **Từ điện thoại** (Android, MacroDroid, Q35): `POST <supabase>/functions/v1/notify`, header `x-sync-key: <khóa>`,
-  body `{ app, title?, text }`. `app` ≤ 100 ký tự, `title` ≤ 500, `text` ≤ 2000. Edge function deploy với `--no-verify-jwt`
+  body `{ app, title?, text }` dạng form (`application/x-www-form-urlencoded`, khuyên dùng) hoặc JSON. Body hỏng vẫn được lưu
+  nguyên văn với `status = unparsed`, lý do `invalid_*` (không mất thông báo), và **không bao giờ** được đem đi áp mẫu. `app` ≤ 100 ký tự, `title` ≤ 500, `text` ≤ 2000. Edge function deploy với `--no-verify-jwt`
   (điện thoại không có phiên đăng nhập; khóa thay cho đăng nhập).
 - **Khóa đồng bộ** (Q27): mỗi tài khoản tối đa 1 khóa đang dùng, tạo ở web (màn Bank sync). Khóa chỉ hiện **một lần** lúc tạo;
   DB chỉ lưu mã băm SHA-256. Tạo khóa mới thì khóa cũ hết tác dụng ngay.

@@ -82,4 +82,7 @@
 | 2026-12-08 | Lệnh Supabase cho staging luôn ghi rõ `--project-ref hqqnqbuwowcnuudhmphg` (hoặc `--db-url` staging) | CLI trên máy đang `link` với production; quên tham số là chạm production |
 | 2026-12-09 | S0 không gọi reviewer riêng, gộp vào review cuối S1 | S0 chỉ chuyển code về và dọn, không đổi hành vi, chưa chạy ở đâu |
 | 2026-12-09 | Tạm thời: RLS bật nhưng không có policy cho 2 bảng thông báo (chỉ service role) cho tới S1 | Bỏ policy cũ cho mọi user đọc mọi thông báo (D2) |
+| 2026-12-09 | `notify` nhận cả form lẫn JSON; body hỏng vẫn lưu nguyên văn kèm lý do | MacroDroid không escape dấu `"` khi ghép JSON; form được mã hóa tự động. Không để mất thông báo |
+| 2026-12-09 | Đổi nút chuông giả trên Header thành lối vào màn Bank Sync | BottomNav mobile đã đủ 5 mục; Sidebar chỉ có trên PC |
+| 2026-12-09 | Edge function import `npm:@supabase/supabase-js@2` trực tiếp, bỏ `deno.json` | Deploy `--use-api` không đọc import map ở thư mục cha |
 | 2026-12-08 | Phần bóc tách (mẫu) viết TypeScript thuần trong `supabase/functions/_shared/`, test bằng Vitest | Agent chạy được không cần Deno; edge function import lại đúng file đó |

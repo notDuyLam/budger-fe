@@ -12,7 +12,7 @@ Mọi thay đổi DB đều qua `supabase/migrations/` (Q7). Các file SQL chạ
 | `20260102000000_transactions_source.sql` | Cột `transactions.source` (IF NOT EXISTS) |
 | `20261115120000_money_logic.sql` | **M2**: logic tiền mới (mục "Trigger và hàm" bên dưới) và chuyển dữ liệu cũ |
 
-3 migration của đồng bộ ngân hàng (`raw_notifications`, `parser_templates`) đã cất sang nhánh `bank-sync-wip` (`bank-sync-wip.md`).
+Đồng bộ ngân hàng: migration `20261209100000_bank_sync.sql` (nhánh `bank-sync`, đã chạy trên staging 2026-12-09, chưa có trên production). Xem mục cuối file.
 Kiểm tra dữ liệu production (chỉ đọc): `supabase/checks/`, kết quả ở `production-data-check.md`.
 
 ## Bảng
@@ -130,3 +130,15 @@ Quyền ghi `wallets.balance` bị từ chối trả lỗi Postgres `42501` (per
   (`WALLET_HAS_TRANSACTIONS`). Trigger `partner_before_delete`: đối tác có giao dịch thì không xóa được (`PARTNER_HAS_TRANSACTIONS`).
   Cả hai bỏ qua khi đang xóa tài khoản.
 
+## Đồng bộ ngân hàng (migration `20261209100000`, mốc S1)
+| Bảng | Cột chính | Quyền |
+|---|---|---|
+| `sync_keys` | `user_id` (PK), `key_hash` (SHA-256, unique), `created_at` | Người dùng đọc/xóa của mình; chỉ tạo qua `rotate_sync_key()` |
+| `parser_templates` | `user_id`, `app`, `template`, `type` (expense/income/ignore), `wallet_id`, `category_id`, `priority`, `enabled` | Người dùng toàn quyền trên mẫu của mình. Trigger chặn trỏ tới ví/danh mục của người khác (`WALLET_NOT_OWNED`, `CATEGORY_NOT_OWNED`) |
+| `raw_notifications` | `user_id`, `app`, `text`, `text_hash`, `received_at`, `status` (pending/unparsed/ignored/duplicate/created/matched), `reason`, `template_id`, `transaction_id`, `amount`, `ref`, `bank_balance`, `balance_diff` | Người dùng đọc/xóa của mình. **Chỉ service role ghi** (edge function `notify`) |
+
+| Hàm | Làm gì |
+|---|---|
+| `rotate_sync_key()` → text | Tạo khóa `bsk_` + 64 ký tự hex, lưu mã băm, thay khóa cũ. Trả khóa gốc đúng một lần |
+
+pgTAP: `supabase/tests/008_bank_sync_s1.sql`. S2 sẽ thêm `save_synced_transaction` và `transactions.bank_matched_at`.

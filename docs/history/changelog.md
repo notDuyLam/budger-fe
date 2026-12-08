@@ -6,6 +6,31 @@
 
 ---
 
+## 2026-12-09: Đồng bộ ngân hàng, mốc S0 + S1 (nhận và lưu thông báo)
+
+**Đã làm**
+- S0: lấy code thử nghiệm cũ về nhánh `bank-sync`, gộp 3 migration thành 1, bỏ parser viết cứng (Q34), logic mẫu còn một bản và
+  test bằng Vitest. Bỏ hẳn API/server action cũ dùng quyền hệ thống mà không kiểm đăng nhập (D1).
+- S1: mỗi tài khoản có **khóa đồng bộ** riêng (tạo ở màn **Bank Sync**, vào bằng nút chuông trên Header; khóa chỉ hiện một lần,
+  DB chỉ giữ mã băm). Edge function `notify` kiểm khóa rồi **chỉ lưu** thông báo (chưa ghi tiền). Thông báo, mẫu và khóa đều
+  tách theo tài khoản (RLS). Body hỏng vẫn được lưu nguyên văn để không mất. Đã chạy migration và deploy `notify` trên **staging**.
+  Hướng dẫn cài điện thoại: `reference/macrodroid-setup.md`.
+
+**Test**: Vitest 70/70. E2E trên staging 52/52 (gồm 8 test mới: tạo khóa, nhận thông báo, khóa sai bị từ chối, body hỏng,
+tài khoản khác không thấy). Lint 37 lỗi (không tăng). pgTAP `008_bank_sync_s1.sql` **chờ anh chạy**.
+
+**Reviewer**: 0 mức Cao. 3 mức Trung bình (đọc số "…,00", xóa thông báo đã ghi tiền, body hỏng bị xử lý lại) chỉ gây lỗi khi S2
+bật ghi tiền, nên ghi thành BUG-032 đến 034 và là điều kiện bắt buộc của S2. 5 mức Thấp: BUG-035 đến 038; sửa tài liệu ngay.
+
+**Quyết định mới**: DECISIONS 2026-12-08/09 (nhánh, `--project-ref` cho staging, form + JSON, nút chuông, import npm).
+
+**Chờ anh**: tài khoản + khóa trên staging để cài MacroDroid; chạy pgTAP 008.
+
+**Rủi ro**: tên nút và Magic text trong MacroDroid mình chưa kiểm trên máy thật. Điện thoại Oppo/Realme có thể tắt MacroDroid
+chạy nền, làm sót thông báo.
+
+---
+
 ## 2026-12-07: Nút tạm hiện số dư ví ẩn
 
 - Anh dùng bản production và thấy phải bấm vào từng ví ẩn mới xem được số dư. Giờ Dashboard có nút **"Show hidden"** cạnh
