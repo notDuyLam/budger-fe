@@ -1,5 +1,8 @@
 # Code đồng bộ ngân hàng đang làm dở (nhánh `bank-sync-wip`)
 
+> **Đã lấy lại 2026-12-09** vào nhánh `bank-sync` (mốc S0): 3 migration gộp thành `20261209100000_bank_sync.sql`, bỏ parser cứng,
+> logic mẫu chỉ còn một bản (`supabase/functions/_shared/templates.ts`), test chạy bằng Vitest. File này giữ để tra cứu.
+>
 > Cất ngày **2026-11-15** theo quyết định Q12 = A. Tính năng này **ngoài phạm vi đại tu**.
 > Spec và hiện trạng của tính năng: `docs/product/features/bank-notification-sync.md`. Việc còn nợ: `docs/BACKLOG.md` mục D1-D6.
 

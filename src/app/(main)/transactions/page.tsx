@@ -40,7 +40,8 @@ import {
   HelpCircle,
   CreditCard,
   ArrowLeftRight,
-  AlertTriangle
+  AlertTriangle,
+  Bell
 } from "lucide-react";
 import { authHeaders, supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
@@ -104,6 +105,7 @@ interface Transaction {
   dateStr?: string;
   wallet_balance_after?: number | null;
   to_wallet_balance_after?: number | null;
+  source?: string;
 }
 
 interface Message {
@@ -1419,11 +1421,17 @@ function TransactionsContent() {
                                     <Icon className="h-4 w-4" />
                                   </div>
                                   <div>
-                                    <h5 className="text-xs font-semibold flex items-center gap-1.5">
+                                    <h5 className="text-xs font-semibold flex items-center gap-1.5 flex-wrap">
                                       {tx.description}
                                       {tx.type === "ADJUSTMENT" && (
                                         <span className="text-[8px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/20 px-1.5 py-0.5 rounded-full">
                                           Adjustment
+                                        </span>
+                                      )}
+                                      {tx.source === "notification" && (
+                                        <span className="text-[8px] font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5">
+                                          <Bell className="h-2 w-2" />
+                                          Synced
                                         </span>
                                       )}
                                     </h5>

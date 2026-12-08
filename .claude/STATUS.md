@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-12-09**. Đang làm: **đồng bộ ngân hàng**, mốc S0 (nhánh `bank-sync`).
+> Cập nhật lần cuối: **2026-12-09**. Đang làm: **đồng bộ ngân hàng**, mốc S1 (S0 xong) (nhánh `bank-sync`).
 
 ---
 
@@ -50,7 +50,7 @@
 ## 4. IN PROGRESS
 | Việc | Ghi chú |
 |---|---|
-| Đồng bộ ngân hàng S0 | Lấy code `bank-sync-wip`, gộp migration, bỏ parser cứng |
+| Đồng bộ ngân hàng S1 | Khóa đồng bộ, user_id + RLS, edge function chỉ lưu, deploy staging |
 
 ---
 

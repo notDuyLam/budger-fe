@@ -80,4 +80,6 @@
 | 2026-12-07 | Form ví chỉ giữ "Hide Wallet", bỏ "Mask Balance" (người dùng yêu cầu giữ một) | "Hide Wallet" làm được nhiều hơn (che số, loại khỏi tổng, cất ví không xóa được). Production 0 ví che số dư nên không đổi dữ liệu; cột DB giữ nguyên, không migration |
 | 2026-12-08 | Làm đồng bộ ngân hàng trên nhánh `bank-sync` tách từ `overhaul` (= `main` + docs) | Giữ `overhaul` cho bug Thấp còn lại; không đụng `main` |
 | 2026-12-08 | Lệnh Supabase cho staging luôn ghi rõ `--project-ref hqqnqbuwowcnuudhmphg` (hoặc `--db-url` staging) | CLI trên máy đang `link` với production; quên tham số là chạm production |
+| 2026-12-09 | S0 không gọi reviewer riêng, gộp vào review cuối S1 | S0 chỉ chuyển code về và dọn, không đổi hành vi, chưa chạy ở đâu |
+| 2026-12-09 | Tạm thời: RLS bật nhưng không có policy cho 2 bảng thông báo (chỉ service role) cho tới S1 | Bỏ policy cũ cho mọi user đọc mọi thông báo (D2) |
 | 2026-12-08 | Phần bóc tách (mẫu) viết TypeScript thuần trong `supabase/functions/_shared/`, test bằng Vitest | Agent chạy được không cần Deno; edge function import lại đúng file đó |

@@ -32,7 +32,7 @@ Nhánh `bank-sync`. Spec: `product/features/bank-notification-sync.md`. Cuối m
 
 | Mốc | Mục tiêu | Tiêu chí hoàn thành (đo được) | Cần người dùng | Trạng thái |
 |---|---|---|---|---|
-| **S0** | Chuẩn bị: lấy code từ `bank-sync-wip`, gộp 3 migration cũ, bỏ parser cứng, bóc tách test được bằng Vitest | `npm test`, lint, build xanh; app chạy như cũ | | Đang làm |
+| **S0** | Chuẩn bị: lấy code từ `bank-sync-wip`, gộp 3 migration cũ, bỏ parser cứng, bóc tách test được bằng Vitest | `npm test`, lint, build xanh; app chạy như cũ | | **Xong** 2026-12-09 (55 test, lint 37 lỗi như cũ, build xanh) |
 | **S1** | Nhận và lưu thô: `sync_keys` + màn Khóa, `user_id` + RLS, edge function chỉ lưu, Unparsed theo tài khoản, deploy staging, hướng dẫn MacroDroid | Gửi thử thấy trên staging; khóa sai bị từ chối (N2); tài khoản khác không thấy (N7); thu đủ mẫu thật 4 nguồn | Cài MacroDroid, dùng 3-7 ngày | |
 | **S2** | Mẫu và ghi giao dịch: mẫu gắn ví/danh mục, mẫu có sẵn, `save_synced_transaction`, chống trùng, khớp giao dịch tự ghi, xử lý lại Unparsed, nhãn Synced | N1, N3-N6, N9 pass | Chạy pgTAP | |
 | **S3** | Cảnh báo và đối soát: ví âm, lệch số dư, chưa phân loại | N8 pass | Đọc báo cáo | |
