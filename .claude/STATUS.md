@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-12-07**, sau khi xong B1 (kiểm lại bug cũ). Tiếp theo: B2.
+> Cập nhật lần cuối: **2026-12-09**. Đang làm: **đồng bộ ngân hàng**, mốc S0 (nhánh `bank-sync`).
 
 ---
 
@@ -19,7 +19,7 @@
 - **Spec đã duyệt:** phần "Spec" trong `docs/product/features/` các file `transactions.md`, `dashboard-wallets.md`, `debts.md`, `auth-account.md`.
 - **Kế hoạch:** `docs/history/roadmap.md`. Thứ tự: M1 → M2 → M3 → M4 → tìm bug (B1-B3) → triển khai, nghiệm thu.
 - **Nhánh git:** `overhaul`. **Không** commit hay merge vào `main` (Vercel tự deploy `main`). Không push nếu chưa được yêu cầu.
-- **Ngoài phạm vi:** tính năng **đồng bộ thông báo ngân hàng**. Code dở của nó đã được **cất ở nhánh `bank-sync-wip`** (commit `89f251d`,
+- **Đồng bộ ngân hàng** (đang làm từ 2026-12-08, trước đây ngoài phạm vi). Code dở của nó đã được **cất ở nhánh `bank-sync-wip`** (commit `89f251d`,
   đã push lên GitHub ngày 2026-12-07). Có gì và cách lấy lại: `docs/reference/bank-sync-wip.md`. Working tree trên `overhaul` giờ sạch
   (còn `.claude/skills/`, `.vscode/`, `skills-lock.json` chưa track, là đồ của agent và editor, cứ để nguyên).
 
@@ -34,7 +34,7 @@
 ## 2. Bước tiếp theo
 
 1. **Đã triển khai production** (2026-12-07). Người dùng dùng thử bản thật trên Vercel để nghiệm thu.
-2. **Đồng bộ ngân hàng** (người dùng cho bắt đầu 2026-12-08): đã duyệt Q24-Q31. Tiếp: nhận mẫu thông báo thật + thông tin app chuyển tiếp → viết spec `product/features/bank-notification-sync.md`, chốt luồng 3 ARCHITECTURE, chia mốc → người dùng duyệt → code.
+2. **Đồng bộ ngân hàng**: đã duyệt Q24-Q38, spec và luồng 3 ARCHITECTURE đã chốt. Làm theo roadmap mục "Đồng bộ ngân hàng" (S0 → S4) trên nhánh `bank-sync`.
 3. Còn lại: bug mức Thấp (`docs/bugs/BUG-LIST.md`), BACKLOG R4/R7.
 
 ---
@@ -43,14 +43,14 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
-| Đồng bộ ngân hàng | Mẫu thông báo thật (D6), tên app chuyển tiếp + loại điện thoại | Spec phần bóc tách và chống trùng |
+| Đồng bộ ngân hàng S1 | Cài MacroDroid (sau khi S1 deploy staging), thu thông báo thật 3-7 ngày | Mẫu bóc tách cuối cùng (S2) |
 
 ---
 
 ## 4. IN PROGRESS
 | Việc | Ghi chú |
 |---|---|
-| _(không có)_ | |
+| Đồng bộ ngân hàng S0 | Lấy code `bank-sync-wip`, gộp migration, bỏ parser cứng |
 
 ---
 

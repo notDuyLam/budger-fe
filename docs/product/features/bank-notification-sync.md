@@ -1,6 +1,8 @@
 # Đồng bộ thông báo ngân hàng
 
-Màn hình: `/unparsed`, `/templates`.
+Trạng thái: **đang làm** (nhánh `bank-sync`, từ 2026-12-08). Phần "Hiện trạng" bên dưới mô tả bản thử nghiệm cũ (nhánh `bank-sync-wip`).
+
+Màn hình (cũ): `/unparsed`, `/templates`.
 Code: `supabase/functions/notify/`, `supabase/functions/_shared/templates.ts`, `src/lib/templates.ts`,
 `src/app/actions/templates.ts`, `src/app/api/unparsed/route.ts`
 
@@ -54,8 +56,73 @@ Có test Deno cho phần bóc tách: `parsers_test.ts`, `templates_test.ts`.
 **Kết luận:** tính năng mới ở mức **bản thử nghiệm (prototype)**. Logic bóc tách đã có, nhưng chưa có dữ liệu thật, chưa an
 toàn và chưa rõ đã deploy tới đâu. Vì vậy mình đề xuất **chưa chốt luồng 3** trong ARCHITECTURE mục 4.
 
-## Spec
-_Hoãn tới giai đoạn làm tính năng đồng bộ ngân hàng. Phụ thuộc Q2 (phần bảng thông báo), Q5 (phần cảnh báo), Q6._
+## Spec (duyệt 2026-12-08: Q24-Q38)
+> Bản trình bày có sơ đồ người dùng đã duyệt: https://claude.ai/artifact/7Sc19nvhS1TNhQBLnZtpaH (riêng tư).
+> Kế hoạch mốc S0-S4: `docs/history/roadmap.md`, mục "Đồng bộ ngân hàng".
+
+### 1. Input
+- **Từ điện thoại** (Android, MacroDroid, Q35): `POST <supabase>/functions/v1/notify`, header `x-sync-key: <khóa>`,
+  body `{ app, title?, text }`. `app` ≤ 100 ký tự, `title` ≤ 500, `text` ≤ 2000. Edge function deploy với `--no-verify-jwt`
+  (điện thoại không có phiên đăng nhập; khóa thay cho đăng nhập).
+- **Khóa đồng bộ** (Q27): mỗi tài khoản tối đa 1 khóa đang dùng, tạo ở web (màn Bank sync). Khóa chỉ hiện **một lần** lúc tạo;
+  DB chỉ lưu mã băm SHA-256. Tạo khóa mới thì khóa cũ hết tác dụng ngay.
+- **Mẫu bóc tách** do người dùng tạo/sửa ở web: `app` (khớp nếu tên app gửi lên **chứa** chuỗi này, không phân biệt hoa thường),
+  `template`, loại `expense | income | ignore`, `wallet_id` (bắt buộc với thu/chi), `category_id` (tùy chọn), độ ưu tiên, bật/tắt.
+  Chỗ trống: `{amount}` (bắt buộc với thu/chi), `{merchant}`, `{balance}`, `{ref}`, `{any}`. Có "mẫu có sẵn" cho VCB, MoMo,
+  HSBC (Q34): người dùng bấm thêm rồi chọn ví.
+
+### 2. Output (xử lý một thông báo, theo thứ tự)
+1. Khóa sai hoặc thiếu: trả 401, **không lưu gì**.
+2. Lưu nguyên văn (`title + text`) vào `raw_notifications` của đúng tài khoản.
+3. Áp các mẫu đang bật của tài khoản đó (ưu tiên cao trước, mẫu tạo trước thắng khi bằng nhau). Mẫu đầu tiên khớp được dùng.
+   - Không mẫu nào khớp: trạng thái `unparsed`, lý do "chưa có mẫu". Hiện ở Unparsed.
+   - Mẫu `ignore`: trạng thái `ignored` (OTP, quảng cáo, chuyển nội bộ theo Q30).
+   - Mẫu thu/chi chưa gắn ví, hoặc ví đã bị xóa: `unparsed`, lý do "mẫu chưa gắn ví" (Q28).
+   - Số tiền đọc ra không phải số nguyên dương: `unparsed`, lý do "số tiền không hợp lệ".
+4. Gọi hàm DB `save_synced_transaction` (Q26). Trong **một transaction**, khóa theo tài khoản:
+   - **Chống trùng** (Q6, Q31): là trùng nếu đã có thông báo đã xử lý (`created`/`matched`) của cùng tài khoản có
+     (a) cùng `{ref}`; hoặc nếu không có ref: (b) cùng nguyên văn trong 24 giờ khi thông báo có `{balance}`, (c) cùng nguyên văn
+     trong 10 phút khi không có. Trùng thì trạng thái `duplicate`, không ghi tiền, vẫn xem được.
+   - **Khớp giao dịch tự ghi** (Q25): tìm giao dịch `source` khác `notification`, cùng ví, cùng loại, cùng số tiền, chưa khớp
+     (`bank_matched_at` trống), tạo trong ±2 giờ; chọn dòng gần giờ nhất. Có thì gắn `bank_matched_at`, trạng thái `matched`,
+     **không tạo dòng mới**.
+   - Không thì tạo 1 giao dịch `INCOME`/`EXPENSE`, `source = 'notification'`, mô tả = `{merchant}` (không có thì tên app),
+     danh mục của mẫu (Q29). Trạng thái `created`. Trigger tính số dư như mọi giao dịch khác.
+5. Sau khi ghi (Q5, Q33), lưu vào dòng thông báo: ví thường có bị âm không; và nếu có `{balance}`: chênh lệch giữa số dư Budger
+   và số dư ngân hàng (thẻ tín dụng: số dư ví = − dư nợ).
+- **Web**: nhãn "Synced" cho dòng từ thông báo, nhãn "Bank ✓" cho dòng tự ghi đã khớp. Màn Bank sync: Unparsed (tạo mẫu từ một
+  thông báo, bỏ qua), Mẫu, Khóa. Lưu mẫu mới thì xử lý lại các thông báo `unparsed` của tài khoản (qua API server có `requireUser`,
+  đọc lại nguyên văn đã lưu, không nhận số liệu từ client). Dashboard cảnh báo: ví thường âm do đồng bộ; lệch số dư ngân hàng
+  (lần gần nhất của mỗi ví), kèm nút mở form sửa số dư; số giao dịch chưa phân loại; số thông báo Unparsed.
+
+### 3. Ràng buộc
+- Mọi bảng mới/sửa có `user_id` + RLS `auth.uid() = user_id` (D2). Web chỉ đọc/sửa của chính mình.
+- `save_synced_transaction` chỉ role `service_role` gọi được. Service role chỉ dùng ở edge function và ở API server sau `requireUser`.
+- Số tiền là số nguyên VND > 0. Đọc số: bỏ đuôi thập phân 2 chữ số (`,00`/`.00`), rồi bỏ mọi dấu ngăn cách.
+- Một giao dịch ngân hàng không bao giờ tạo quá 1 dòng tiền, kể cả khi điện thoại gửi lặp, gửi cùng lúc, hoặc xử lý lại Unparsed.
+- Phản hồi cho điện thoại trong vòng vài giây; lỗi DB trả 500 để MacroDroid có thể gửi lại (gửi lại bị chặn trùng ở bước 4).
+- Lệnh Supabase cho staging luôn ghi rõ project staging (CLI đang link production).
+
+### 4. Điều không được làm
+- Không đoán ví, không lấy ví đầu tiên, không đoán số tiền.
+- Không tin `user_id` hay số liệu bóc tách do client gửi lên.
+- Không tự tạo dòng điều chỉnh khi lệch số dư (Q33): chỉ cảnh báo.
+- Không gửi nội dung thông báo ra dịch vụ ngoài (Gemini…).
+- Không lưu khóa đồng bộ gốc trong DB, không ghi khóa vào log.
+- Không chạm production trước nghiệm thu (S4).
+
+### 5. Test chính (tiêu chí)
+| # | Kịch bản | Kỳ vọng | Loại test |
+|---|---|---|---|
+| N1 | Mẫu VCB/MoMo/HSBC trên mọi mẫu thật thu ở S1 | Đúng số tiền, chiều, ref, số dư | Vitest |
+| N2 | Khóa sai / thiếu | 401, không có dòng mới | E2E staging |
+| N3 | Gửi 1 thông báo chi 20k, mẫu gắn ví A | Ví A giảm đúng 20.000, 1 dòng Synced | E2E staging |
+| N4 | Gửi lặp cùng thông báo (cả gửi đồng thời) | Vẫn 1 dòng | pgTAP + E2E |
+| N5 | Đã tự ghi 20k ví A, 1 giờ sau ngân hàng báo 20k | Không thêm dòng; dòng tự ghi có "Bank ✓" | pgTAP + E2E |
+| N6 | Mẫu chưa gắn ví | Unparsed, số dư không đổi | E2E |
+| N7 | Tài khoản B đọc thông báo/mẫu/khóa của A | Không thấy | pgTAP |
+| N8 | Số dư ngân hàng khác Budger | Dashboard báo đúng ví, đúng số chênh | E2E |
+| N9 | Lưu mẫu mới khi có 2 thông báo Unparsed giống hệt | Tạo 1 dòng, dòng kia `duplicate` | E2E |
 
 ## Vấn đề đã biết
 - Không xác định được ví thì **rơi vào ví đầu tiên**, có thể ghi nhầm ví mà không ai biết. Xem Q6.

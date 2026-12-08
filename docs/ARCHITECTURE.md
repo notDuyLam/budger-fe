@@ -105,7 +105,7 @@ Chuyển dữ liệu cũ (chạy trên production, **sẽ hỏi lại trước k
   action templates) **làm cùng lúc với tính năng đồng bộ ngân hàng**, không nằm trong đợt đại tu này (xem DECISIONS 2026-11-14).
 
 ## 4. Sơ đồ thành phần và luồng dữ liệu
-**Trạng thái:** Luồng 1 và 2: ĐÃ CHỐT (2026-11-15). Luồng 3 (đồng bộ ngân hàng): CHƯA CHỐT, chờ giai đoạn làm tính năng đó.
+**Trạng thái:** Luồng 1 và 2: ĐÃ CHỐT (2026-11-15). Luồng 3 (đồng bộ ngân hàng): ĐÃ CHỐT (2026-12-08, Q24-Q38; chi tiết ở `product/features/bank-notification-sync.md`).
 
 ```
                 ┌──────────────────────── Trình duyệt (mobile / PC) ─────────────────────────┐
@@ -132,8 +132,11 @@ Các luồng:
    `adjust_wallet_balance`. Trigger cập nhật số dư và kiểm tra ràng buộc.
 2. **AI chat**: page gửi câu chat lên `/api/chat` (yêu cầu đăng nhập). Gemini trả JSON, app hiện thẻ xác nhận, người dùng
    bấm Lưu thì đi qua luồng 1. **AI không bao giờ tự ghi DB.**
-3. **Đồng bộ ngân hàng** (đang làm dở, ngoài phạm vi đại tu): điện thoại gửi lên `notify`, nó lưu `raw_notifications`,
-   áp `parser_templates` rồi tới parser cứng. Khớp thì tạo giao dịch, không khớp thì hiện ở `/unparsed`.
+3. **Đồng bộ ngân hàng** (chốt 2026-12-08): điện thoại (MacroDroid) gửi lên edge function `notify` kèm khóa đồng bộ riêng của
+   tài khoản (`sync_keys`, chỉ lưu mã băm). `notify` lưu `raw_notifications`, áp `parser_templates` của tài khoản (mẫu gắn sẵn ví;
+   **không còn parser cứng**). Khớp mẫu và có ví thì gọi hàm DB `save_synced_transaction` (chỉ service role): chống trùng, khớp
+   giao dịch tự ghi trong ±2 giờ, nếu không thì tạo 1 dòng `source = notification`. Không khớp thì hiện ở Unparsed. Chỉ cảnh báo,
+   không tự sửa, khi ví thường âm hoặc lệch số dư ngân hàng.
 
 ## 5. Cách triển khai
 **Trạng thái:** ĐÃ CHỐT (2026-11-15). Hướng Q7 = A, duyệt ở Q10. Chi tiết: `docs/reference/deployment.md`
@@ -145,4 +148,4 @@ Các luồng:
     `supabase/legacy/` (chỉ để tham khảo).
   - Test migration ở Supabase local (Docker) trước, rồi mới `supabase db push` lên production. Push lên production phải
     hỏi trước, và phải có bản dump dữ liệu.
-- Edge function: `supabase functions deploy notify`, secret `MY_SECRET`, `MY_USER_ID`.
+- Edge function: `supabase functions deploy notify --no-verify-jwt` (staging trước, production lúc nghiệm thu). Không còn `MY_SECRET`, `MY_USER_ID`: khóa nằm trong `sync_keys`.

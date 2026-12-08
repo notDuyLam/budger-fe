@@ -3,7 +3,8 @@
 > Bug hiện có nằm ở `docs/bugs/BUG-LIST.md`. Việc trong phạm vi đại tu nằm ở `docs/history/roadmap.md`.
 > File này chỉ giữ những việc **đã biết nhưng chưa làm trong giai đoạn hiện tại**.
 
-## Hoãn theo tính năng đồng bộ ngân hàng (ngoài phạm vi đại tu)
+## Hoãn theo tính năng đồng bộ ngân hàng
+> **Đang làm từ 2026-12-08** (roadmap S0-S4). D1, D2 → S1; D3, D4, D7 → S0/S2; D5 → S3; D6 → S1 (thu mẫu thật).
 | # | Việc | Mức | Hướng đã duyệt |
 |---|---|---|---|
 | D1 | `/api/unparsed` và các server action templates dùng service role, không kiểm tra đăng nhập, nhận `userId` từ client | Cao | Q2 = A |

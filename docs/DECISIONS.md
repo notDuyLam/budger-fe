@@ -78,3 +78,6 @@
 | 2026-12-07 | BUG-010: ví chỉ có dòng ADJUSTMENT vẫn xóa được | Tạo ví nhầm kèm số dư ban đầu thì xóa được; không ảnh hưởng ví khác |
 | 2026-12-07 | Nút "Show hidden" trên Dashboard hiện cả ví ẩn lẫn ví che số dư, không lưu trạng thái (tải lại là che lại) | Hai loại đều hiện `••••••` giống nhau nên người dùng coi là một; không lưu để người đứng cạnh không vô tình thấy số dư khi mở app |
 | 2026-12-07 | Form ví chỉ giữ "Hide Wallet", bỏ "Mask Balance" (người dùng yêu cầu giữ một) | "Hide Wallet" làm được nhiều hơn (che số, loại khỏi tổng, cất ví không xóa được). Production 0 ví che số dư nên không đổi dữ liệu; cột DB giữ nguyên, không migration |
+| 2026-12-08 | Làm đồng bộ ngân hàng trên nhánh `bank-sync` tách từ `overhaul` (= `main` + docs) | Giữ `overhaul` cho bug Thấp còn lại; không đụng `main` |
+| 2026-12-08 | Lệnh Supabase cho staging luôn ghi rõ `--project-ref hqqnqbuwowcnuudhmphg` (hoặc `--db-url` staging) | CLI trên máy đang `link` với production; quên tham số là chạm production |
+| 2026-12-08 | Phần bóc tách (mẫu) viết TypeScript thuần trong `supabase/functions/_shared/`, test bằng Vitest | Agent chạy được không cần Deno; edge function import lại đúng file đó |

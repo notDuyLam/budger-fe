@@ -46,3 +46,10 @@ _Không có câu nào đang chờ._
 | Q30 | Chuyển tiền giữa hai ví của mình | A: giai đoạn đầu dùng mẫu "ignore" cho chuyển nội bộ, người dùng tự ghi giao dịch chuyển ví. Tự ghép 2 thông báo để giai đoạn sau | 2026-12-08 | |
 | Q31 | Chống trùng khi thông báo không có mã giao dịch/số dư | A: cùng nội dung trong 10 phút là trùng; khoản bị bỏ vẫn xem được để khôi phục | 2026-12-08 | Bổ sung cho Q6 |
 | Q27 | Thông báo đồng bộ thuộc tài khoản nào | A: mỗi tài khoản một khóa bí mật riêng, tạo và đổi ở trang cài đặt; bỏ `MY_USER_ID` cố định | 2026-12-08 | Thêm bảng khóa (thay đổi DB) |
+| Q32 | Bộ nhận thông báo chạy ở đâu | A: Supabase Edge Function `notify` (deploy được lên staging để thu thông báo thật) | 2026-12-08 | Duyệt qua trang đề xuất có sơ đồ |
+| Q33 | Đối soát số dư với ngân hàng | A: chỉ cảnh báo khi lệch, kèm nút để người dùng tự điều chỉnh; không tự sửa | 2026-12-08 | Dùng số dư trong thông báo VCB, dư nợ HSBC |
+| Q34 | Parser viết cứng của code cũ | A: bỏ, thay bằng "mẫu có sẵn" (VCB, MoMo, HSBC), người dùng chỉ chọn ví | 2026-12-08 | |
+| Q35 | App chuyển tiếp trên điện thoại | A: MacroDroid (Android) | 2026-12-08 | Điện thoại Android |
+| Q36 | Thông báo thật nằm trên staging ở S1-S3 | A: đồng ý, xóa sau nghiệm thu | 2026-12-08 | |
+| Q37 | "Túi Thần Tài" của MoMo | A: ví riêng "Túi Thần Tài" (ví sinh lời) | 2026-12-08 | |
+| Q38 | Thay đổi DB của đồng bộ ngân hàng | A: duyệt danh sách (sync_keys, user_id + RLS, ví/danh mục cho mẫu, bank_matched_at, hàm save_synced_transaction); staging trước, production lúc nghiệm thu | 2026-12-08 | Chi tiết ở spec |
