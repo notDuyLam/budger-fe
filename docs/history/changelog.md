@@ -6,6 +6,34 @@
 
 ---
 
+## 2026-12-16: Đồng bộ ngân hàng, mốc S2 (ghi tiền từ thông báo), trên staging
+
+**Đã làm**
+- Thông báo khớp mẫu thì **tự ghi giao dịch** (Q24) qua một hàm DB duy nhất. Hàm này:
+  - **chống trùng**: cùng mã GD, hoặc cùng nguyên văn trong 10 phút (24 giờ nếu thông báo có số dư);
+  - **khớp giao dịch anh tự ghi** trước đó (±2 giờ, cùng ví, cùng chiều, cùng số tiền, kể cả chuyển ví 2 phía) thay vì ghi thêm;
+  - ghi lại độ lệch giữa số dư Budger và số dư ngân hàng báo (để S3 cảnh báo).
+- Không khớp mẫu, mẫu chưa gắn ví, hoặc số tiền đọc không chắc chắn: **không ghi tiền**, thông báo nằm ở danh sách để anh xử lý.
+- Màn Bank Sync có phần **mẫu bóc tách**: 5 mẫu có sẵn (VCB chi/thu theo thông báo thật; HSBC, MoMo theo ảnh), xem trước kết quả
+  trên một thông báo, tạo mẫu từ một thông báo, nút "Process waiting", "Ignore". Lịch sử giao dịch có nhãn **Bank ✓**.
+- `npm run dev:staging`: chạy app trên máy nối vào staging (http://localhost:3001).
+
+**Test**: Vitest 106/106. E2E staging 70/70 (gồm N3, N4 gửi đồng thời, N5, chuyển ví 2 phía, N6, N9, BUG-033, giao diện,
+xử lý lại thông báo cũ). Lint 37 lỗi (không tăng). pgTAP `009_bank_sync_s2.sql` **chờ anh chạy** (cùng 008).
+
+**Reviewer**: 0 Cao. Đã sửa: trùng khi đổi mẫu có/không `{ref}` (#1), độ lệch số dư tính sai khi xử lý lại (#2), lỗi xử lý bị
+im lặng, nay trả 500 đúng spec (#3), đọc số mơ hồ như "20.5" (#6), số quá lớn (#7), lọc "invalid_" (#5). Còn: BUG-039, 040
+(Thấp). **Câu hỏi mới Q39** (ghi tay sau khi ngân hàng đã báo thì bị trừ 2 lần).
+
+**Quyết định mới**: DECISIONS 2026-12-15/16 (khớp theo ảnh hưởng lên ví, thời điểm giao dịch = lúc nhận, `pending` cũ chỉ xử lý
+khi anh bấm, dev:staging).
+
+**Chờ anh**: Q39; thông báo thật 3-7 ngày (MoMo tiền ra, HSBC, ZaloPay); danh sách ví + số dư để tạo trên staging; pgTAP 008, 009.
+
+**Rủi ro**: mẫu HSBC/MoMo chưa kiểm trên thông báo thật. Ghi tay sau khi ngân hàng báo vẫn bị trừ 2 lần cho tới khi có Q39.
+
+---
+
 ## 2026-12-09: Đồng bộ ngân hàng, mốc S0 + S1 (nhận và lưu thông báo)
 
 **Đã làm**

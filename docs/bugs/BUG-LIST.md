@@ -38,13 +38,15 @@
 | BUG-029 | Thẻ AI chuyển ví: ví đích do app đoán (câu chat không nói) không được ghi "(guessed)" và không đổi được trên thẻ | Thấp | Mới | AI | Reviewer 2026-12-07 |
 | BUG-030 | Xóa ví đúng lúc thiết bị khác đang lưu giao dịch vào ví đó (chưa commit) có thể xóa luôn giao dịch vừa ghi | Thấp | Mới | Ví, DB | Reviewer 2026-12-07 |
 | BUG-031 | Client tự sửa (ngoài app) chèn trước mã lần lưu rỗng vào `save_requests` thì lần lưu dùng mã đó trả "thành công" mà không ghi (chỉ tự hại chính mình) | Thấp | Không sửa | DB | Reviewer 2026-12-07 |
-| BUG-032 | Đọc số tiền bỏ mọi dấu: "5,100,000.00" thành 510.000.000 (code mẫu cũ, chưa chạy) | Trung bình | Mới, **phải sửa ở S2** | Đồng bộ ngân hàng | Reviewer S1 |
-| BUG-033 | Người dùng xóa được thông báo đã ghi tiền, làm hỏng chống trùng (gửi lại sẽ ghi lần 2) | Trung bình | Mới, **phải sửa ở S2** | Đồng bộ ngân hàng | Reviewer S1 |
-| BUG-034 | Dòng body hỏng (`app = "(invalid)"`) có thể bị xử lý lại thành giao dịch rác khi lưu mẫu mới | Trung bình | Mới, **phải sửa ở S2** | Đồng bộ ngân hàng | Reviewer S1 |
-| BUG-035 | Chưa quy định xử lý các thông báo `pending` thu ở S1 khi bật S2 | Thấp | Mới (S2) | Đồng bộ ngân hàng | Reviewer S1 |
-| BUG-036 | Còn quyền mặc định TRUNCATE/REFERENCES/TRIGGER của anon/authenticated trên 3 bảng mới (PostgREST không gọi được) | Thấp | Mới (S2) | DB | Reviewer S1 |
+| BUG-032 | Đọc số tiền bỏ mọi dấu: "5,100,000.00" thành 510.000.000 (code mẫu cũ, chưa chạy) | Trung bình | Đã sửa (S2) | Đồng bộ ngân hàng | Reviewer S1 |
+| BUG-033 | Người dùng xóa được thông báo đã ghi tiền, làm hỏng chống trùng (gửi lại sẽ ghi lần 2) | Trung bình | Đã sửa (S2) | Đồng bộ ngân hàng | Reviewer S1 |
+| BUG-034 | Dòng body hỏng (`app = "(invalid)"`) có thể bị xử lý lại thành giao dịch rác khi lưu mẫu mới | Trung bình | Đã sửa (S2) | Đồng bộ ngân hàng | Reviewer S1 |
+| BUG-035 | Chưa quy định xử lý các thông báo `pending` thu ở S1 khi bật S2 | Thấp | Đã sửa (S2: chỉ xử lý khi bấm "Process waiting") | Đồng bộ ngân hàng | Reviewer S1 |
+| BUG-036 | Còn quyền mặc định TRUNCATE/REFERENCES/TRIGGER của anon/authenticated trên 3 bảng mới (PostgREST không gọi được) | Thấp | Đã sửa (S2) | DB | Reviewer S1 |
 | BUG-037 | Không giới hạn số lần gửi tới `notify` (khóa lộ thì ghi được không giới hạn; cách xử lý: tạo khóa mới) | Thấp | Mới | Đồng bộ ngân hàng | Reviewer S1 |
-| BUG-038 | Mẫu chi có thể gắn danh mục loại thu (trigger chỉ kiểm chủ sở hữu) | Thấp | Mới (S2) | Đồng bộ ngân hàng | Reviewer S1 |
+| BUG-038 | Mẫu chi có thể gắn danh mục loại thu (trigger chỉ kiểm chủ sở hữu) | Thấp | Đã sửa (S2) | Đồng bộ ngân hàng | Reviewer S1 |
+| BUG-039 | Sửa số tiền/ví của dòng đã khớp ngân hàng thì nhãn "Bank ✓" vẫn giữ (chỉ hiển thị) | Thấp | Mới | Đồng bộ ngân hàng | Reviewer S2 |
+| BUG-040 | "Process waiting" xử lý tuần tự tối đa 500 dòng, có thể quá giờ chạy của Vercel (phần đã xử lý vẫn đúng, bấm lại là xong) | Thấp | Mới | Đồng bộ ngân hàng | Reviewer S2 |
 
 ## Chi tiết
 

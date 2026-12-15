@@ -1,187 +1,114 @@
-// supabase/functions/_shared/templates.ts
-// Pure functions for user-defined template compilation and matching.
-// No Supabase or database dependencies.
+// Bộ máy mẫu bóc tách thông báo ngân hàng. TypeScript thuần, dùng chung cho edge function (Deno), API Next và Vitest.
+// Spec: docs/product/features/bank-notification-sync.md (mục Input, Ràng buộc).
+
+export type TemplateType = "expense" | "income" | "ignore";
 
 export type ParsedTransaction = {
-  amount: number;       // positive integer, in VND
+  amount: number; // số nguyên VND > 0
   merchant: string;
   type: "expense" | "income";
+  balance?: number; // số dư ngân hàng báo (thẻ tín dụng: dư nợ, đổi dấu ở DB)
+  ref?: string; // mã giao dịch của ngân hàng
 };
 
-export type IgnoredMatch = {
-  ignored: true;
-};
+export type IgnoredMatch = { ignored: true };
 
 export type TemplateMatchResult = ParsedTransaction | IgnoredMatch;
 
+const PLACEHOLDERS: Record<string, string> = {
+  "{amount}": "(?<amount>[\\d.,]+)",
+  "{balance}": "(?<balance>-?[\\d.,]+)",
+  "{ref}": "(?<ref>\\S+)",
+  "{merchant}": "(?<merchant>.+?)",
+  "{any}": "(?:.*?)",
+};
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const normalize = (s: string) => (s || "").trim().replace(/\s+/g, " ");
+
 /**
- * Escapes regex special characters in literal string segments.
+ * Đọc số tiền VND: "5,100,000" / "114.000" / "5,100,000.00" / "9,000,00".
+ * Đuôi thập phân 2 chữ số chỉ được là 00 (VND không có xu); khác 00 thì trả null, không đoán.
  */
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export function parseVnd(raw: string): number | null {
+  let s = (raw || "").trim();
+  const neg = s.startsWith("-");
+  if (neg) s = s.slice(1);
+  // Chỉ nhận số có nhóm 3 chữ số ("5,100,000", "114.000") hoặc không ngăn cách ("20000"), đuôi tùy chọn ",00"/".00".
+  // "20.5", "12,5", ".50" là mơ hồ: trả null, không đoán (review S2 #6).
+  const m = /^(\d{1,3}(?:([.,])\d{3}(?:\2\d{3})*)?|\d+)(?:[.,](\d{2}))?$/.exec(s); // một loại dấu ngăn cách
+  if (!m || (m[3] !== undefined && m[3] !== "00")) return null;
+  const n = Number(m[1].replace(/[.,]/g, ""));
+  if (!Number.isSafeInteger(n) || n > 9_999_999_999_999) return null; // vừa NUMERIC(15,2) (review S2 #7)
+  return neg ? -n : n;
 }
 
-/**
- * Validates a user-defined template string.
- * For type 'ignore', {amount} is NOT required.
- * Returns an error message string if invalid, or null if valid.
- */
-export function validateTemplate(
-  template: string,
-  type: "expense" | "income" | "ignore" = "expense"
-): string | null {
-  if (!template || typeof template !== "string" || !template.trim()) {
-    return "Template cannot be empty";
-  }
-
-  const norm = template.trim().replace(/\s+/g, " ");
-
-  // 1. Check all bracketed placeholders
-  const allPlaceholders = norm.match(/\{[^}]*\}/g) || [];
-  for (const ph of allPlaceholders) {
-    const lower = ph.toLowerCase();
-    if (lower !== "{amount}" && lower !== "{merchant}" && lower !== "{any}") {
-      return `Unknown placeholder: ${ph}. Allowed placeholders: {amount}, {merchant}, {any}`;
+/** Trả thông báo lỗi nếu mẫu không hợp lệ, null nếu hợp lệ. `{amount}` bắt buộc với thu/chi. */
+export function validateTemplate(template: string, type: TemplateType = "expense"): string | null {
+  const norm = normalize(template);
+  if (!norm) return "Template cannot be empty";
+  for (const ph of norm.match(/\{[^}]*\}/g) || []) {
+    if (!(ph.toLowerCase() in PLACEHOLDERS)) {
+      return `Unknown placeholder: ${ph}. Allowed: ${Object.keys(PLACEHOLDERS).join(", ")}`;
     }
   }
-
-  // 2. {amount} requirement
-  const amountMatches = norm.match(/\{amount\}/gi) || [];
-  if (type !== "ignore") {
-    if (amountMatches.length === 0) {
-      return "Template must contain exactly one {amount} placeholder";
-    }
-    if (amountMatches.length > 1) {
-      return "Template cannot contain more than one {amount} placeholder";
-    }
-  } else {
-    // For 'ignore', amount is optional, but at most once if present
-    if (amountMatches.length > 1) {
-      return "Template cannot contain more than one {amount} placeholder";
-    }
+  for (const ph of ["{amount}", "{balance}", "{ref}", "{merchant}"]) {
+    const count = norm.toLowerCase().split(ph).length - 1;
+    if (count > 1) return `Template cannot contain more than one ${ph}`;
+    if (ph === "{amount}" && type !== "ignore" && count === 0) return "Template must contain exactly one {amount} placeholder";
   }
-
-  // 3. {merchant} is optional, but at most once
-  const merchantMatches = norm.match(/\{merchant\}/gi) || [];
-  if (merchantMatches.length > 1) {
-    return "Template cannot contain more than one {merchant} placeholder";
-  }
-
-  // 4. Test compilation
-  try {
-    compileTemplate(norm);
-  } catch (err) {
-    return `Failed to compile template: ${err instanceof Error ? err.message : String(err)}`;
-  }
-
   return null;
 }
 
-/**
- * Compiles a user template into an anchored, case-insensitive RegExp.
- *
- * Rules:
- * 1. Normalize template: trim, collapse whitespace runs to single space.
- * 2. Escape literal parts.
- * 3. Replace spaces with \s+.
- * 4. Placeholders:
- *    {amount}   -> (?<amount>[\d.,]+)
- *    {merchant} -> (?<merchant>.+?)
- *    {any}      -> (?:.*?)
- * 5. Anchor with ^...$, flag i.
- */
+/** Mẫu → RegExp neo hai đầu, không phân biệt hoa thường; khoảng trắng trong mẫu khớp mọi chuỗi khoảng trắng. */
 export function compileTemplate(template: string): RegExp {
-  const norm = (template || "").trim().replace(/\s+/g, " ");
-
-  // Tokenize by placeholders
-  const tokenRegex = /(\{amount\}|\{merchant\}|\{any\})/gi;
-  const parts = norm.split(tokenRegex);
-
-  let pattern = "^";
-
-  for (const part of parts) {
-    if (!part) continue;
-
-    const lower = part.toLowerCase();
-    if (lower === "{amount}") {
-      pattern += "(?<amount>[\\d.,]+)";
-    } else if (lower === "{merchant}") {
-      pattern += "(?<merchant>.+?)";
-    } else if (lower === "{any}") {
-      pattern += "(?:.*?)";
-    } else {
-      // Literal segment: escape regex chars, then replace space with \s+
-      const escaped = escapeRegex(part);
-      const withSpaces = escaped.replace(/ /g, "\\s+");
-      pattern += withSpaces;
-    }
-  }
-
-  pattern += "$";
-  return new RegExp(pattern, "i");
+  const parts = normalize(template).split(/(\{amount\}|\{balance\}|\{ref\}|\{merchant\}|\{any\})/i);
+  const body = parts
+    .filter(Boolean)
+    .map((p) => PLACEHOLDERS[p.toLowerCase()] ?? escapeRegex(p).replace(/ /g, "\\s+"))
+    .join("");
+  return new RegExp(`^${body}$`, "i");
 }
 
 /**
- * Applies a compiled template against a notification text.
- * For type 'ignore', returns { ignored: true } on match.
- * For expense/income, returns ParsedTransaction or null if text does not match or amount <= 0.
- * Never throws.
+ * Áp một mẫu lên nguyên văn thông báo. Không khớp, hoặc số tiền/số dư đọc không chắc chắn: trả null (không đoán).
+ * `merchant` rỗng thì dùng tên app; cắt 200 ký tự.
  */
 export function applyTemplate(
   template: string,
-  type: "expense" | "income" | "ignore",
+  type: TemplateType,
   appName: string,
-  text: string
+  text: string,
 ): TemplateMatchResult | null {
-  try {
-    if (!template || !text || typeof text !== "string") {
-      return null;
-    }
+  if (!text || validateTemplate(template, type)) return null;
+  const m = compileTemplate(template).exec(normalize(text));
+  if (!m) return null;
+  if (type === "ignore") return { ignored: true };
 
-    const validationErr = validateTemplate(template, type);
-    if (validationErr) {
-      return null;
-    }
-
-    const regex = compileTemplate(template);
-    const normText = text.trim().replace(/\s+/g, " ");
-
-    const match = regex.exec(normText);
-    if (!match) {
-      return null;
-    }
-
-    // Type 'ignore': match means ignore
-    if (type === "ignore") {
-      return { ignored: true };
-    }
-
-    if (!match.groups) {
-      return null;
-    }
-
-    // Parse amount
-    const rawAmountStr = match.groups.amount;
-    if (!rawAmountStr) return null;
-
-    const digitsOnly = rawAmountStr.replace(/[^\d]/g, "");
-    const amount = parseInt(digitsOnly, 10);
-    if (isNaN(amount) || amount <= 0) {
-      return null;
-    }
-
-    // Parse merchant (optional: falls back to appName if not present or empty)
-    let merchant = (match.groups.merchant || "").trim();
-    if (!merchant) {
-      merchant = (appName || "").trim() || "Unknown";
-    }
-
-    return {
-      amount,
-      merchant,
-      type,
-    };
-  } catch {
-    return null;
+  const g = m.groups ?? {};
+  const amount = parseVnd(g.amount ?? "");
+  if (amount === null || amount <= 0) return null;
+  let balance: number | undefined;
+  if (g.balance !== undefined) {
+    const b = parseVnd(g.balance);
+    if (b === null) return null;
+    balance = b;
   }
+  const merchant = ((g.merchant ?? "").trim() || appName.trim() || "Unknown").slice(0, 200);
+  return { amount, merchant, type, balance, ref: g.ref || undefined };
+}
+
+/** Mẫu đầu tiên khớp thắng. `templates` đã xếp theo ưu tiên (cao trước) rồi ngày tạo (cũ trước). */
+export function matchTemplates<T extends { app: string; template: string; type: TemplateType }>(
+  templates: T[],
+  appName: string,
+  text: string,
+): { template: T; result: TemplateMatchResult } | null {
+  const app = appName.toLowerCase();
+  for (const t of templates) {
+    if (!app.includes(t.app.toLowerCase())) continue;
+    const result = applyTemplate(t.template, t.type, appName, text);
+    if (result) return { template: t, result };
+  }
+  return null;
 }

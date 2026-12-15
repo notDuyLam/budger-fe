@@ -1,11 +1,12 @@
 "use client";
 
 // Màn Bank Sync (spec: docs/product/features/bank-notification-sync.md).
-// S1: khóa đồng bộ + danh sách thông báo đã nhận. Mẫu bóc tách thêm ở S2.
-// Đọc/ghi thẳng qua Supabase (anon key + RLS), không dùng service role.
+// Khóa đồng bộ, thông báo đã nhận, mẫu bóc tách. Đọc/ghi qua Supabase (anon key + RLS);
+// riêng "xử lý lại" gọi /api/bank-sync/reprocess (server xác thực rồi mới dùng service role).
 import React, { useCallback, useEffect, useState } from "react";
-import { Copy, KeyRound, Loader2, RefreshCw, Trash2, Smartphone } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { Copy, EyeOff, FileCode, KeyRound, Loader2, Play, RefreshCw, Trash2, Smartphone } from "lucide-react";
+import { authHeaders, supabase } from "@/lib/supabase";
+import TemplatesSection, { type TemplateDraft } from "./templates-section";
 import { useAuth } from "@/components/shared/AuthProvider";
 import { customToast } from "@/components/ui/custom-toast";
 
@@ -27,6 +28,9 @@ const STATUS_LABEL: Record<RawNotification["status"], { label: string; cls: stri
   matched: { label: "Matched", cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" },
 };
 
+const DELETABLE = new Set(["pending", "unparsed", "ignored", "duplicate"]); // dòng đã ghi tiền là dấu chống trùng (BUG-033)
+const WAITING = new Set(["pending", "unparsed"]);
+
 const ENDPOINT = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/notify`;
 
 export default function BankSyncPage() {
@@ -37,6 +41,8 @@ export default function BankSyncPage() {
   const [rotating, setRotating] = useState(false);
   const [items, setItems] = useState<RawNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [draft, setDraft] = useState<(TemplateDraft & { key: number }) | null>(null);
+  const [processing, setProcessing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,9 +91,30 @@ export default function BankSyncPage() {
     }
   };
 
+  const process = async () => {
+    setProcessing(true);
+    try {
+      const res = await fetch("/api/bank-sync/reprocess", { method: "POST", headers: await authHeaders() });
+      if (!res.ok) throw new Error(String(res.status));
+      const { counts } = (await res.json()) as { counts: Record<string, number> };
+      const done = Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ");
+      customToast.success(done ? `Processed: ${done}.` : "Nothing waiting.");
+    } catch {
+      customToast.error("Processing failed. Notifications are kept; try again.");
+    }
+    setProcessing(false);
+    load();
+  };
+
+  const ignore = async (id: string) => {
+    const { error } = await supabase.rpc("ignore_notification", { p_id: id });
+    if (error) return customToast.error("Could not ignore this notification.");
+    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, status: "ignored", reason: "ignored by user" } : n)));
+  };
+
   const remove = async (id: string) => {
-    const { error } = await supabase.from("raw_notifications").delete().eq("id", id);
-    if (error) {
+    const { data, error } = await supabase.from("raw_notifications").delete().eq("id", id).select("id");
+    if (error || !data?.length) {
       customToast.error("Could not delete this notification.");
       return;
     }
@@ -170,6 +197,7 @@ export default function BankSyncPage() {
               </div>
             </div>
           </section>
+          <TemplatesSection key={draft?.key ?? 0} draft={draft} onSaved={process} />
         </div>
 
         {/* Thông báo đã nhận */}
@@ -178,9 +206,17 @@ export default function BankSyncPage() {
             <Smartphone className="h-4 w-4 text-emerald-500" /> Received notifications
             <button
               type="button"
+              onClick={process}
+              disabled={processing}
+              className="ml-auto px-2 py-1 rounded-lg border border-border text-[10px] font-bold flex items-center gap-1 hover:bg-accent/40 cursor-pointer"
+            >
+              {processing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />} Process waiting
+            </button>
+            <button
+              type="button"
               onClick={load}
               aria-label="Refresh"
-              className="ml-auto p-1.5 rounded-lg hover:bg-accent/40 cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-accent/40 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
@@ -204,14 +240,36 @@ export default function BankSyncPage() {
                       <span className="font-bold text-foreground">{n.app}</span>
                       <span>{new Date(n.received_at).toLocaleString("en-GB")}</span>
                       <span className={`ml-auto font-semibold border px-1.5 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>
-                      <button
-                        type="button"
-                        aria-label="Delete notification"
-                        onClick={() => remove(n.id)}
-                        className="p-1 rounded-lg hover:bg-rose-500/10 text-muted-foreground hover:text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {WAITING.has(n.status) && !n.reason?.startsWith("invalid_") && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Make template"
+                            onClick={() => setDraft({ app: n.app, template: n.text, key: Date.now() })}
+                            className="p-1 rounded-lg hover:bg-accent/40 text-muted-foreground hover:text-foreground cursor-pointer"
+                          >
+                            <FileCode className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Ignore notification"
+                            onClick={() => ignore(n.id)}
+                            className="p-1 rounded-lg hover:bg-accent/40 text-muted-foreground hover:text-foreground cursor-pointer"
+                          >
+                            <EyeOff className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                      {DELETABLE.has(n.status) && (
+                        <button
+                          type="button"
+                          aria-label="Delete notification"
+                          onClick={() => remove(n.id)}
+                          className="p-1 rounded-lg hover:bg-rose-500/10 text-muted-foreground hover:text-rose-500 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                     <p className="text-xs break-words">{n.text}</p>
                     {n.reason && <p className="text-[10px] text-amber-600 dark:text-amber-400">{n.reason}</p>}

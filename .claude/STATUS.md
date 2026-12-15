@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0 xong, S1 code xong và đã lên staging**, chờ thu mẫu thật (nhánh `bank-sync`).
+> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0, S1, S2 code xong và đã lên staging** (2026-12-16); chờ thông báo thật + Q39 (nhánh `bank-sync`).
 
 ---
 
@@ -43,14 +43,14 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
-| Đồng bộ ngân hàng S1 | Tài khoản + khóa staging (cần anh cho phép chạy script, hoặc tự tạo); cài MacroDroid (`docs/reference/macrodroid-setup.md`); thu thông báo 3-7 ngày; chạy pgTAP 008 | Mẫu bóc tách cuối cùng (S2) |
+| Đồng bộ ngân hàng | Q39 (ghi tay sau thông báo); thông báo thật 3-7 ngày (MoMo tiền ra, HSBC, ZaloPay); danh sách ví + số dư cho staging; pgTAP 008, 009 | Chốt mẫu HSBC/MoMo/ZaloPay; dữ liệu staging của anh |
 
 ---
 
 ## 4. IN PROGRESS
 | Việc | Ghi chú |
 |---|---|
-| Đồng bộ ngân hàng S2 (phần không cần mẫu thật) | `save_synced_transaction`, chống trùng, khớp GD tự ghi, BUG-032 đến 038 |
+| Đồng bộ ngân hàng S3 | Cảnh báo ví âm, lệch số dư, chưa phân loại (làm tiếp khi được) |
 
 ---
 
@@ -79,6 +79,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-12-16 | Đồng bộ ngân hàng S2: ghi tiền từ thông báo, chống trùng, khớp GD tự ghi, mẫu có sẵn, dev:staging. E2E 70/70 | (commit này) |
 | 2026-12-09 | Đồng bộ ngân hàng S0 + S1: khóa đồng bộ, notify chỉ lưu, Bank Sync, staging. E2E 52/52 | (commit này) |
 | 2026-12-07 | Nút "Show hidden" trên Dashboard: tạm hiện số dư ví ẩn (yêu cầu sau khi dùng production); bỏ công tắc "Mask Balance" trùng lặp. E2E 44/44 | `a109b41` + commit này |
 | 2026-12-07 | **Triển khai production**: sao lưu, chạy 4 migration (baseline đánh dấu đã có), số dư 22/22 ví không đổi, merge `overhaul` vào `main` | (commit này) |

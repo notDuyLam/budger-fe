@@ -142,3 +142,15 @@ Quyền ghi `wallets.balance` bị từ chối trả lỗi Postgres `42501` (per
 | `rotate_sync_key()` → text | Tạo khóa `bsk_` + 64 ký tự hex, lưu mã băm, thay khóa cũ. Trả khóa gốc đúng một lần |
 
 pgTAP: `supabase/tests/008_bank_sync_s1.sql`. S2 sẽ thêm `save_synced_transaction` và `transactions.bank_matched_at`.
+
+### Bổ sung S2 (migration `20261215100000`)
+- `transactions.bank_matched_at`: dòng tự ghi đã được thông báo ngân hàng xác nhận (nhãn "Bank ✓").
+- `raw_notifications.wallet_id`: ví mà thông báo đã ghi/khớp vào (để một dòng chuyển ví khớp được cả 2 phía).
+- Người dùng chỉ xóa được thông báo `pending/unparsed/ignored/duplicate` (BUG-033). Mẫu chi/thu chỉ gắn danh mục cùng loại (`CATEGORY_TYPE_MISMATCH`).
+
+| Hàm | Ai gọi | Làm gì |
+|---|---|---|
+| `save_synced_transaction(raw_id, template_id, amount, description, ref, bank_balance)` → text | **chỉ service role** | Chống trùng → khớp giao dịch tự ghi (±2 giờ, cùng ảnh hưởng lên ví) → nếu không thì tạo dòng `source = notification`. Ghi `balance_diff`. Trả `created/matched/duplicate/unparsed` |
+| `ignore_notification(id)` | người dùng | Đánh dấu bỏ qua một thông báo `pending/unparsed` |
+
+pgTAP: `supabase/tests/009_bank_sync_s2.sql`.

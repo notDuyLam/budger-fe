@@ -7,7 +7,9 @@
 
 ## Đang chờ
 
-_Không có câu nào đang chờ._
+| # | Câu hỏi | Đề xuất | Mặc định tạm dùng | Ảnh hưởng | Trạng thái |
+|---|---|---|---|---|---|
+| Q39 | Ngân hàng báo trước, anh ghi tay (form/AI) sau cùng khoản đó: hiện bị trừ 2 lần | A: lúc Lưu, nếu có dòng Synced cùng ví, cùng chiều, cùng số tiền trong ±2 giờ thì hỏi "Ngân hàng đã ghi khoản này" → [Cập nhật dòng ngân hàng (mô tả, danh mục)] / [Vẫn ghi mới]. B: tự gộp không hỏi. C: không làm, chỉ dựa cảnh báo lệch số dư | Chưa làm (C) | Form giao dịch, AI, `save_transaction` | Chờ |
 
 ---
 

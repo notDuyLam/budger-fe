@@ -82,6 +82,13 @@
 | 2026-12-08 | Lệnh Supabase cho staging luôn ghi rõ `--project-ref hqqnqbuwowcnuudhmphg` (hoặc `--db-url` staging) | CLI trên máy đang `link` với production; quên tham số là chạm production |
 | 2026-12-09 | S0 không gọi reviewer riêng, gộp vào review cuối S1 | S0 chỉ chuyển code về và dọn, không đổi hành vi, chưa chạy ở đâu |
 | 2026-12-09 | Tạm thời: RLS bật nhưng không có policy cho 2 bảng thông báo (chỉ service role) cho tới S1 | Bỏ policy cũ cho mọi user đọc mọi thông báo (D2) |
+| 2026-12-15 | Khớp giao dịch tự ghi theo **ảnh hưởng lên ví** (cùng ví, cùng chiều, cùng số tiền), gồm cả chuyển ví (mỗi phía khớp một thông báo); không khớp dòng ADJUSTMENT | Q25 "cùng loại" mở rộng cho đúng thực tế: chuyển VCB → MoMo tạo 2 thông báo, cả hai phải khớp 1 dòng TRANSFER, nếu không ví MoMo bị cộng 2 lần |
+| 2026-12-15 | Phía ví đã khớp được ghi ở `raw_notifications.wallet_id` (thêm cột), `bank_matched_at` chỉ để hiện nhãn | Một dòng chuyển ví cần khớp 2 lần (2 ví); một cột thời gian không đủ |
+| 2026-12-15 | Giao dịch tạo từ thông báo lấy thời điểm = lúc nhận thông báo | Xử lý lại thông báo cũ thì giao dịch vẫn nằm đúng chỗ trong lịch sử |
+| 2026-12-15 | Thông báo `pending` cũ (thu ở S1) chỉ được xử lý khi người dùng bấm "Process waiting" hoặc lưu mẫu mới, không tự chạy | BUG-035: tránh ghi tiền hàng loạt khi chưa ai để ý |
+| 2026-12-16 | Lỗi lúc áp mẫu/ghi tiền: edge function trả 500 (đúng spec), thông báo giữ `pending` | Reviewer S2 #3: trả 200 thì lỗi bị im lặng; gửi lại đã có chống trùng |
+| 2026-12-15 | `npm run dev:staging` = build + start cổng 3001 qua `scripts/dev-staging.mjs`, tự dừng nếu trùng production | `node --env-file` không truyền được xuống worker của Next; không dùng `next dev` (BUG-026) |
+| 2026-12-15 | tsconfig bật `allowImportingTsExtensions` | Code dùng chung với Deno phải import có đuôi `.ts` |
 | 2026-12-15 | Cách gửi khuyên dùng đổi sang `text/plain` + `?app=` | Content Body của MacroDroid chỉ có một ô văn bản; gõ tay dạng form thì dấu `+` (VCB `+500,000`) bị đọc thành dấu cách |
 | 2026-12-09 | `notify` nhận cả form lẫn JSON; body hỏng vẫn lưu nguyên văn kèm lý do | MacroDroid không escape dấu `"` khi ghép JSON; form được mã hóa tự động. Không để mất thông báo |
 | 2026-12-09 | Đổi nút chuông giả trên Header thành lối vào màn Bank Sync | BottomNav mobile đã đủ 5 mục; Sidebar chỉ có trên PC |

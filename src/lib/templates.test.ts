@@ -1,6 +1,6 @@
 // Test bộ máy mẫu bóc tách (supabase/functions/_shared/templates.ts), chạy bằng Vitest.
 import { expect, test } from "vitest";
-import { applyTemplate, validateTemplate } from "./templates";
+import { applyTemplate, matchTemplates, parseVnd, validateTemplate } from "./templates";
 
 const assertEquals = (a: unknown, b: unknown) => expect(a).toEqual(b);
 const assertNotEquals = (a: unknown, b: unknown) => expect(a).not.toEqual(b);
@@ -119,3 +119,57 @@ test("Change 3: Template with leading {any} matches prefix like [VCB]", () => {
     type: "expense",
   });
 });
+
+// ---- S2: đọc số tiền (BUG-032), {balance}, {ref}, chọn mẫu ----
+
+test.each([
+  ["5,100,000", 5_100_000],
+  ["114.000", 114_000],
+  ["5,100,000.00", 5_100_000],
+  ["5.100.000,00", 5_100_000],
+  ["9,000", 9_000],
+  ["-482,598", -482_598],
+])("parseVnd(%s) = %d", (raw, n) => expect(parseVnd(raw)).toBe(n));
+
+test.each(["5,100,000.50", "abc", "", "1,2a"])("parseVnd(%s) = null (không đoán)", (raw) => {
+  expect(parseVnd(raw)).toBeNull();
+});
+
+test("BUG-032: số tiền có đuôi .00 không bị nhân 100", () => {
+  expect(applyTemplate("GD -{amount} VND", "expense", "X", "GD -5,100,000.00 VND")).toMatchObject({ amount: 5_100_000 });
+});
+
+test("đuôi thập phân khác 00 thì không khớp (không đoán)", () => {
+  expect(applyTemplate("GD -{amount} VND", "expense", "X", "GD -5,100,000.50 VND")).toBeNull();
+});
+
+test("{balance} và {ref} được tách", () => {
+  const r = applyTemplate(
+    "{any}Số dư TK VCB {any} +{amount} VND lúc {any}. Số dư {balance} VND. Ref {ref} {merchant}",
+    "income",
+    "VCB Digibank",
+    "Thông báo VCB Số dư TK VCB 1030xxx807 +6,300 VND lúc 15-12-2026 23:40:19. Số dư 3,088,898 VND. Ref 162210995180-NGUYEN A chuyen tien qua MoMo",
+  );
+  expect(r).toEqual({ amount: 6300, type: "income", balance: 3_088_898, ref: "162210995180-NGUYEN", merchant: "A chuyen tien qua MoMo" });
+});
+
+test("validateTemplate: placeholder lạ, trùng {ref}", () => {
+  expect(validateTemplate("{amount} {foo}", "expense")).toMatch(/Unknown placeholder/);
+  expect(validateTemplate("{amount} {ref} {ref}", "expense")).toMatch(/more than one \{ref\}/);
+});
+
+test("matchTemplates: lọc theo tên app, mẫu đầu tiên khớp thắng", () => {
+  const ts = [
+    { id: 1, app: "momo", template: "{any}", type: "ignore" as const },
+    { id: 2, app: "vcb", template: "GD -{amount}", type: "expense" as const },
+    { id: 3, app: "vcb", template: "GD {any}", type: "ignore" as const },
+  ];
+  expect(matchTemplates(ts, "VCB Digibank", "GD -10,000")?.template.id).toBe(2);
+  expect(matchTemplates(ts, "VCB Digibank", "GD +10,000")?.template.id).toBe(3);
+  expect(matchTemplates(ts, "Zalopay", "GD -10,000")).toBeNull();
+});
+
+test.each(["20.5", "12,5", "1,23,456", "1,000.000", "99999999999999"])("review S2: parseVnd(%s) mơ hồ hoặc quá lớn = null", (raw) => {
+  expect(parseVnd(raw)).toBeNull();
+});
+test.each([["20000", 20_000], ["1,000", 1_000]])("review S2: parseVnd(%s) = %d", (raw, n) => expect(parseVnd(raw)).toBe(n));

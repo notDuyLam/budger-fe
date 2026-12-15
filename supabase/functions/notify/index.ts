@@ -1,9 +1,10 @@
 // Edge function `notify`: nhận thông báo ngân hàng từ điện thoại (MacroDroid).
 // Spec: docs/product/features/bank-notification-sync.md
-// S1: kiểm khóa đồng bộ → lưu nguyên văn vào raw_notifications (status 'pending'). Chưa tạo giao dịch (S2).
+// Kiểm khóa đồng bộ → lưu nguyên văn vào raw_notifications → áp mẫu → ghi tiền qua save_synced_transaction (S2).
 // Deploy với --no-verify-jwt: điện thoại không có phiên đăng nhập, khóa `x-sync-key` thay cho đăng nhập.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { parseNotifyBody, sha256Hex } from "../_shared/notify-input.ts";
+import { makeProcessDb, processNotification } from "../_shared/process.ts";
 
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -44,5 +45,27 @@ Deno.serve(async (req: Request) => {
     return json({ error: "server_error" }, 500);
   }
 
-  return "error" in input ? json({ error: input.error, id: data.id }, 400) : json({ status: "stored", id: data.id }, 200);
+  if ("error" in input) return json({ error: input.error, id: data.id }, 400);
+
+  // Lỗi khi áp mẫu/ghi tiền: trả 500 (spec Ràng buộc) để điện thoại gửi lại; gửi lại bị chống trùng chặn ghi 2 lần.
+  // Dòng lỗi giữ 'pending', vẫn xử lý lại được bằng "Process waiting".
+  try {
+    const { data: templates, error: tErr } = await supabase
+      .from("parser_templates")
+      .select("id, app, template, type, wallet_id")
+      .eq("user_id", owner.user_id)
+      .eq("enabled", true)
+      .order("priority", { ascending: false })
+      .order("created_at", { ascending: true });
+    if (tErr) throw tErr;
+    const status = await processNotification(
+      { id: data.id, app: row.app, text: row.text, reason: null },
+      templates ?? [],
+      makeProcessDb(supabase),
+    );
+    return json({ status, id: data.id }, 200);
+  } catch (err) {
+    console.error("process failed:", err instanceof Error ? err.message : String(err));
+    return json({ error: "processing_failed", id: data.id }, 500);
+  }
 });

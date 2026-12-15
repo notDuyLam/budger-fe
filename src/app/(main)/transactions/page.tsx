@@ -106,6 +106,7 @@ interface Transaction {
   wallet_balance_after?: number | null;
   to_wallet_balance_after?: number | null;
   source?: string;
+  bank_matched_at?: string | null;
 }
 
 interface Message {
@@ -1432,6 +1433,11 @@ function TransactionsContent() {
                                         <span className="text-[8px] font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5">
                                           <Bell className="h-2 w-2" />
                                           Synced
+                                        </span>
+                                      )}
+                                      {tx.bank_matched_at && (
+                                        <span title="Confirmed by a bank notification" className="text-[8px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded-full">
+                                          Bank ✓
                                         </span>
                                       )}
                                     </h5>

@@ -38,6 +38,11 @@
 - **Đã làm 2026-12-07**: baseline đã đánh dấu, 4 migration đã chạy. Lần sau chỉ cần `npx supabase db push --db-url "<PRODUCTION_DB_URL>"`
   (chuỗi nằm trong `.env.staging`, không commit), sau khi sao lưu và chạy trên staging trước.
 
+## Chạy app trên máy nối vào staging
+`npm run dev:staging` → http://localhost:3001 (bản build, đọc `.env.staging`, tự dừng nếu trùng production).
+Tài khoản chủ dự án trên staging: `owner-sync@budger.local` (mật khẩu đã gửi riêng trong chat 2026-12-15).
+Lưu ý: lệnh này ghi đè thư mục `.next`; chạy `npm run build` lại trước khi `npm start` bản thường.
+
 ## Quy trình triển khai
 - **Mã nguồn**: GitHub, nhánh chính `main`.
 - **Frontend + API routes**: Vercel nối thẳng với `main`, mỗi lần push sẽ tự build và deploy.

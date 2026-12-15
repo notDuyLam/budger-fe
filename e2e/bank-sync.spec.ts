@@ -1,7 +1,8 @@
 // Đồng bộ ngân hàng (spec: docs/product/features/bank-notification-sync.md). Edge function `notify` chỉ có trên staging.
 import { expect, test } from "./fixtures";
 import { isStaging } from "./local-env";
-import { admin, functionsUrl, login, newUser, userClient } from "./money-helpers";
+import { admin, balanceOf, expectLedgerConsistent, functionsUrl, login, newUser, userClient, type TestUser } from "./money-helpers";
+import { SYNC_PRESETS } from "../src/lib/sync-presets";
 
 test.skip(!isStaging, "edge function notify chỉ deploy trên staging (E2E_TARGET=staging)");
 
@@ -26,7 +27,7 @@ test("S1: tạo khóa trên giao diện, điện thoại gửi thông báo thì 
 
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(page.getByTestId("raw-list")).toContainText(text);
-  await expect(page.getByTestId("raw-list")).toContainText("Received");
+  await expect(page.getByTestId("raw-list")).toContainText("Unparsed"); // chưa có mẫu nào (S2)
 
   // Tạo khóa mới (bấm 2 lần để xác nhận) thì khóa cũ hết tác dụng.
   await page.getByRole("button", { name: "Create new key" }).click();
@@ -64,4 +65,148 @@ test("N7: tài khoản khác không thấy thông báo, không thấy khóa", as
   expect((await ca.from("raw_notifications").select("id")).data).toHaveLength(1);
   expect((await cb.from("raw_notifications").select("id")).data).toHaveLength(0);
   expect((await cb.from("sync_keys").select("user_id")).data).toHaveLength(0);
+});
+
+// ---------------- S2: ghi tiền từ thông báo ----------------
+const VCB_OUT = SYNC_PRESETS.find((p) => p.label === "VCB: money out")!;
+const VCB_IN = SYNC_PRESETS.find((p) => p.label === "VCB: money in")!;
+const MOMO_IN = SYNC_PRESETS.find((p) => p.label === "MoMo: received (other)")!;
+const fmt = (n: number) => n.toLocaleString("en-US");
+const vcb = (sign: "+" | "-", amount: number, balance: number, ref: string) =>
+  `Thông báo VCB Số dư TK VCB 1030xxx807 ${sign}${fmt(amount)} VND lúc 15-12-2026 10:00:00. Số dư ${fmt(balance)} VND. Ref ${ref} test merchant`;
+const plain = (key: string, app: string, text: string) =>
+  fetch(`${functionsUrl}/notify?app=${encodeURIComponent(app)}`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8", "x-sync-key": key },
+    body: text,
+  });
+
+/** User có khóa, ví VCB (và MoMo) với số dư ban đầu, mẫu có sẵn VCB/MoMo gắn ví. */
+async function setup(prefix: string, opts: { vcb?: number; momo?: number; walletOnTemplate?: boolean } = {}) {
+  const u = await newUser(prefix);
+  const c = await userClient(u);
+  const { data: key } = await c.rpc("rotate_sync_key");
+  const { data: vcbId } = await c.rpc("create_wallet", { p_name: "VCB", p_initial_balance: opts.vcb ?? 100_000 });
+  const { data: momoId } = await c.rpc("create_wallet", { p_name: "MoMo", p_initial_balance: opts.momo ?? 0 });
+  const w = opts.walletOnTemplate === false ? null : vcbId;
+  const { error } = await c.from("parser_templates").insert([
+    { app: VCB_OUT.app, template: VCB_OUT.template, type: "expense", wallet_id: w },
+    { app: VCB_IN.app, template: VCB_IN.template, type: "income", wallet_id: w },
+    { app: MOMO_IN.app, template: MOMO_IN.template, type: "income", wallet_id: momoId },
+  ]);
+  expect(error).toBeNull();
+  return { u, c, key: key as string, vcbId: vcbId as string, momoId: momoId as string };
+}
+const rawOf = async (u: TestUser) =>
+  (await admin.from("raw_notifications").select("status, reason, balance_diff, transaction_id").eq("user_id", u.id).order("received_at")).data ?? [];
+
+test("N3: thông báo chi 20k ghi đúng 1 dòng Synced, ví giảm đúng 20.000, khớp số dư ngân hàng", async () => {
+  const { u, key } = await setup("s2-n3");
+  const res = await plain(key, "VCB Digibank", vcb("-", 20_000, 80_000, `N3${Date.now()}`));
+  expect(await res.json()).toMatchObject({ status: "created" });
+  expect(await balanceOf(u.id, "VCB")).toBe(80_000);
+  const { data: txs } = await admin.from("transactions").select("type, amount, source, description").eq("user_id", u.id).eq("source", "notification");
+  expect(txs).toEqual([{ type: "EXPENSE", amount: 20_000, source: "notification", description: "test merchant" }]);
+  expect(await rawOf(u)).toMatchObject([{ status: "created", balance_diff: 0 }]);
+  await expectLedgerConsistent(u.id);
+});
+
+test("N4: điện thoại gửi lặp (cả gửi cùng lúc) vẫn chỉ ghi 1 lần", async () => {
+  const { u, key } = await setup("s2-n4");
+  const text = vcb("-", 20_000, 80_000, `N4${Date.now()}`);
+  const results = await Promise.all([1, 2, 3].map(() => plain(key, "VCB Digibank", text).then((r) => r.json())));
+  expect(results.map((r) => r.status).sort()).toEqual(["created", "duplicate", "duplicate"]);
+  expect(await plain(key, "VCB Digibank", text).then((r) => r.json())).toMatchObject({ status: "duplicate" });
+  expect(await balanceOf(u.id, "VCB")).toBe(80_000);
+});
+
+test("N5: đã tự ghi 20k thì thông báo ngân hàng chỉ đánh dấu khớp, không ghi thêm", async () => {
+  const { u, c, key, vcbId } = await setup("s2-n5");
+  const { error } = await c.rpc("save_transaction", { p_rows: [{ type: "EXPENSE", amount: 20_000, wallet_id: vcbId, description: "bánh mì" }] });
+  expect(error).toBeNull();
+  expect(await plain(key, "VCB Digibank", vcb("-", 20_000, 80_000, `N5${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "matched" });
+  expect(await balanceOf(u.id, "VCB")).toBe(80_000);
+  const { data: txs } = await admin.from("transactions").select("source, bank_matched_at").eq("user_id", u.id).eq("type", "EXPENSE");
+  expect(txs).toHaveLength(1);
+  expect(txs![0].bank_matched_at).not.toBeNull();
+  // Lần chi 20k thứ hai (khác mã GD) không còn dòng tự ghi để khớp: ghi mới.
+  expect(await plain(key, "VCB Digibank", vcb("-", 20_000, 60_000, `N5b${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  expect(await balanceOf(u.id, "VCB")).toBe(60_000);
+});
+
+test("Chuyển ví tự ghi VCB → MoMo: thông báo 2 phía đều khớp, không ghi thêm tiền", async () => {
+  const { u, c, key, vcbId, momoId } = await setup("s2-tr");
+  const { error } = await c.rpc("save_transaction", { p_rows: [{ type: "TRANSFER", amount: 6_300, wallet_id: vcbId, to_wallet_id: momoId, description: "nạp MoMo" }] });
+  expect(error).toBeNull();
+  expect(await plain(key, "VCB Digibank", vcb("-", 6_300, 93_700, `TR${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "matched" });
+  expect(await plain(key, "MoMo", "Nhận tiền từ VCB Số tiền: 6.300 đ về Ví MoMo.").then((r) => r.json())).toMatchObject({ status: "matched" });
+  expect(await balanceOf(u.id, "VCB")).toBe(93_700);
+  expect(await balanceOf(u.id, "MoMo")).toBe(6_300);
+});
+
+test("N6: mẫu chưa gắn ví thì vào Unparsed, số dư không đổi", async () => {
+  const { u, key } = await setup("s2-n6", { walletOnTemplate: false });
+  expect(await plain(key, "VCB Digibank", vcb("-", 20_000, 80_000, `N6${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "unparsed" });
+  expect(await balanceOf(u.id, "VCB")).toBe(100_000);
+  expect(await rawOf(u)).toMatchObject([{ status: "unparsed", reason: "template has no wallet" }]);
+});
+
+test("N9: 2 thông báo giống hệt nằm ở Unparsed, lưu mẫu rồi xử lý lại: chỉ 1 dòng tiền", async ({ request }) => {
+  const u = await newUser("s2-n9");
+  const c = await userClient(u);
+  const { data: key } = await c.rpc("rotate_sync_key");
+  const { data: vcbId } = await c.rpc("create_wallet", { p_name: "VCB", p_initial_balance: 100_000 });
+  const text = vcb("-", 20_000, 80_000, `N9${Date.now()}`);
+  for (let i = 0; i < 2; i++) expect(await plain(key, "VCB Digibank", text).then((r) => r.json())).toMatchObject({ status: "unparsed" });
+  await c.from("parser_templates").insert({ app: VCB_OUT.app, template: VCB_OUT.template, type: "expense", wallet_id: vcbId });
+
+  const token = (await c.auth.getSession()).data.session!.access_token;
+  expect((await request.post("/api/bank-sync/reprocess")).status()).toBe(401);
+  const res = await request.post("/api/bank-sync/reprocess", { headers: { Authorization: `Bearer ${token}` } });
+  expect(await res.json()).toEqual({ counts: { created: 1, duplicate: 1 } });
+  expect(await balanceOf(u.id, "VCB")).toBe(80_000);
+});
+
+test("BUG-033: không xóa được thông báo đã ghi tiền (để chống trùng còn hiệu lực)", async () => {
+  const { u, c, key } = await setup("s2-del");
+  const { id } = await plain(key, "VCB Digibank", vcb("-", 20_000, 80_000, `DEL${Date.now()}`)).then((r) => r.json());
+  const { data } = await c.from("raw_notifications").delete().eq("id", id).select("id");
+  expect(data).toEqual([]);
+  expect(await rawOf(u)).toHaveLength(1);
+});
+
+test("Giao diện: thêm mẫu có sẵn VCB, gắn ví, thông báo về thì hiện Synced", async ({ page }) => {
+  const u = await newUser("s2-ui");
+  const c = await userClient(u);
+  const { data: key } = await c.rpc("rotate_sync_key");
+  await c.rpc("create_wallet", { p_name: "VCB", p_initial_balance: 100_000 });
+  await login(page, u);
+  await page.goto("/bank-sync");
+  await page.getByTestId("preset-select").click();
+  await page.getByRole("button", { name: "VCB: money out" }).click();
+  await page.getByTestId("tpl-wallet").click();
+  await page.getByRole("button", { name: /^VCB/ }).last().click();
+  await page.getByRole("button", { name: "Save template" }).click();
+  await expect(page.getByTestId("tpl-list")).toContainText("expense → VCB");
+
+  const text = vcb("-", 20_000, 80_000, `UI${Date.now()}`);
+  expect(await plain(key, "VCB Digibank", text).then((r) => r.json())).toMatchObject({ status: "created" });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByTestId("raw-list")).toContainText("Synced");
+  expect(await balanceOf(u.id, "VCB")).toBe(80_000);
+});
+
+test("Review S2 #2: xử lý lại thông báo cũ so số dư tại thời điểm đó, không báo lệch sai", async ({ request }) => {
+  const u = await newUser("s2-diff");
+  const c = await userClient(u);
+  const { data: key } = await c.rpc("rotate_sync_key");
+  const { data: vcbId } = await c.rpc("create_wallet", { p_name: "VCB", p_initial_balance: 100_000 });
+  // Thông báo chi 20k (ngân hàng báo còn 80k) về khi chưa có mẫu; sau đó anh tự ghi một khoản 10k khác.
+  expect(await plain(key, "VCB Digibank", vcb("-", 20_000, 80_000, `DIFF${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "unparsed" });
+  await c.rpc("save_transaction", { p_rows: [{ type: "EXPENSE", amount: 10_000, wallet_id: vcbId, description: "khác" }] });
+  await c.from("parser_templates").insert({ app: VCB_OUT.app, template: VCB_OUT.template, type: "expense", wallet_id: vcbId });
+  const token = (await c.auth.getSession()).data.session!.access_token;
+  await request.post("/api/bank-sync/reprocess", { headers: { Authorization: `Bearer ${token}` } });
+  expect(await rawOf(u)).toMatchObject([{ status: "created", balance_diff: 0 }]);
+  expect(await balanceOf(u.id, "VCB")).toBe(70_000);
 });

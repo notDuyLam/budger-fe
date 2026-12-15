@@ -84,8 +84,9 @@ toàn và chưa rõ đã deploy tới đâu. Vì vậy mình đề xuất **chư
    - **Chống trùng** (Q6, Q31): là trùng nếu đã có thông báo đã xử lý (`created`/`matched`) của cùng tài khoản có
      (a) cùng `{ref}`; hoặc nếu không có ref: (b) cùng nguyên văn trong 24 giờ khi thông báo có `{balance}`, (c) cùng nguyên văn
      trong 10 phút khi không có. Trùng thì trạng thái `duplicate`, không ghi tiền, vẫn xem được.
-   - **Khớp giao dịch tự ghi** (Q25): tìm giao dịch `source` khác `notification`, cùng ví, cùng loại, cùng số tiền, chưa khớp
-     (`bank_matched_at` trống), tạo trong ±2 giờ; chọn dòng gần giờ nhất. Có thì gắn `bank_matched_at`, trạng thái `matched`,
+   - **Khớp giao dịch tự ghi** (Q25): tìm giao dịch `source` khác `notification` (trừ ADJUSTMENT), cùng ví, **cùng ảnh hưởng
+     lên ví** (chiều + số tiền; gồm cả chuyển ví, mỗi phía khớp một thông báo), chưa khớp phía ví này, tạo trong ±2 giờ;
+     chọn dòng gần giờ nhất. Có thì gắn `bank_matched_at`, trạng thái `matched`,
      **không tạo dòng mới**.
    - Không thì tạo 1 giao dịch `INCOME`/`EXPENSE`, `source = 'notification'`, mô tả = `{merchant}` (không có thì tên app),
      danh mục của mẫu (Q29). Trạng thái `created`. Trigger tính số dư như mọi giao dịch khác.
@@ -131,4 +132,5 @@ toàn và chưa rõ đã deploy tới đâu. Vì vậy mình đề xuất **chư
 - Không kiểm tra số dư âm. Xem Q5.
 - `/api/unparsed` và các server action dùng service role, không kiểm tra đăng nhập. `raw_notifications` và `parser_templates`
   không có `user_id`, và RLS cho mọi user đọc toàn bộ. Xem Q2.
-- Chưa có mô tả về app chuyển tiếp thông báo trên điện thoại (tên app, cấu hình). Cần anh bổ sung.
+- (Cũ) Hiện trạng ở trên là bản thử nghiệm; bản hiện tại theo Spec. App chuyển tiếp: MacroDroid (`reference/macrodroid-setup.md`).
+- **Ghi tay SAU khi thông báo đã tới** (ví dụ ngân hàng báo trước, anh chat "vừa mua bánh mì 20k" sau): hiện bị trừ 2 lần. Chờ anh chọn cách xử lý (Q39).
