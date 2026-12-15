@@ -20,12 +20,12 @@
    - Chọn app: **VCB Digibank**, **MoMo**, **HSBC**, **Zalopay** (và app ngân hàng khác nếu có).
    - Nội dung: *Any* (bắt mọi thông báo; lọc là việc của Budger).
 3. **Action**: *Connectivity* → **HTTP Request**.
-   - Tab **Settings**: Method **POST**; URL = địa chỉ nhận **thêm đuôi** `?app=[not_app_name]`
+   - Tab **Settings**: Method **POST**; URL = địa chỉ nhận **thêm đuôi** `?app={not_app_name}`
      (gõ `?app=` rồi bấm nút **…** cạnh ô để chèn Magic text *tên app*). Ví dụ:
-     `https://<project>.supabase.co/functions/v1/notify?app=[not_app_name]`
+     `https://<project>.supabase.co/functions/v1/notify?app={not_app_name}`
    - Tab **Header Params**: thêm `x-sync-key` = khóa đồng bộ.
    - Tab **Content Body**: Content type = **text/plain**, chọn **Text**, ô nội dung chèn bằng nút **…**:
-     Magic text *tiêu đề thông báo*, một dấu cách, rồi Magic text *nội dung thông báo* (thường là `[not_title] [notification]`).
+     Magic text *tiêu đề thông báo*, một dấu cách, rồi Magic text *nội dung thông báo* (thường là `{not_title} {notification}`).
    - Vì sao text/plain: nội dung đi nguyên văn, giữ đúng dấu `+` (ví dụ `+500,000 VND`), `&`, `"` và xuống dòng.
      **Không** dùng `application/x-www-form-urlencoded` với ô Text gõ tay: dấu `+` sẽ bị đọc thành dấu cách.
 4. Lưu macro, bật macro.
