@@ -1,7 +1,7 @@
 // Đồng bộ ngân hàng (spec: docs/product/features/bank-notification-sync.md). Edge function `notify` chỉ có trên staging.
 import { expect, test } from "./fixtures";
 import { isStaging } from "./local-env";
-import { admin, balanceOf, expectLedgerConsistent, functionsUrl, login, newUser, userClient, type TestUser } from "./money-helpers";
+import { admin, balanceOf, expectBalance, expectLedgerConsistent, fillAmountAndDescription, functionsUrl, login, newUser, openTxForm, saveTxForm, userClient, type TestUser } from "./money-helpers";
 import { SYNC_PRESETS } from "../src/lib/sync-presets";
 
 test.skip(!isStaging, "edge function notify chỉ deploy trên staging (E2E_TARGET=staging)");
@@ -209,4 +209,66 @@ test("Review S2 #2: xử lý lại thông báo cũ so số dư tại thời đi�
   await request.post("/api/bank-sync/reprocess", { headers: { Authorization: `Bearer ${token}` } });
   expect(await rawOf(u)).toMatchObject([{ status: "created", balance_diff: 0 }]);
   expect(await balanceOf(u.id, "VCB")).toBe(70_000);
+});
+
+// ---------------- Q39–Q41: hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard ----------------
+test("Q39: ngân hàng đã ghi 45k, ghi tay lại thì hỏi; chọn cập nhật thì không trừ 2 lần, chọn ghi mới thì trừ thêm", async ({ page }) => {
+  const { u, key } = await setup("q39", { vcb: 100_000 });
+  expect(await plain(key, "VCB Digibank", vcb("-", 45_000, 55_000, `Q39${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  await login(page, u);
+  await page.goto("/transactions");
+
+  const addCoffee = async () => {
+    await openTxForm(page, "Expense");
+    await page.getByTestId("tx-wallet").click();
+    await page.getByRole("button", { name: /^VCB/ }).last().click();
+    await fillAmountAndDescription(page, "45000", "Cà phê");
+    await saveTxForm(page);
+    await expect(page.getByTestId("twin-confirm")).toBeVisible();
+  };
+
+  await addCoffee();
+  await page.getByTestId("twin-update").click();
+  await expect.poll(async () => (await admin.from("transactions").select("description").eq("user_id", u.id).eq("type", "EXPENSE")).data)
+    .toEqual([{ description: "Cà phê" }]);
+  expect(await balanceOf(u.id, "VCB")).toBe(55_000);
+  await expect.poll(async () => (await admin.from("raw_notifications").select("reviewed_at").eq("user_id", u.id).single()).data?.reviewed_at)
+    .not.toBeNull(); // thẻ Dashboard không hiện lại khoản này
+
+  await addCoffee(); // khoản 45k thứ hai, thật sự là mua thêm
+  await page.getByTestId("twin-new").click();
+  await expectBalance(u.id, "VCB", 10_000);
+  await expectLedgerConsistent(u.id);
+});
+
+test("Q40/Q41: thẻ Dashboard liệt kê khoản ngân hàng đã ghi, chọn danh mục tại chỗ, Done thì không hiện lại", async ({ page }) => {
+  const { u, c, key } = await setup("q40", { vcb: 100_000 });
+  const { data: cat } = await c.from("categories").insert({ user_id: u.id, name: `Cafe${Date.now()}`, type: "EXPENSE" }).select("id, name").single();
+  expect(await plain(key, "VCB Digibank", vcb("-", 30_000, 70_000, `Q40a${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  expect(await plain(key, "VCB Digibank", vcb("+", 5_000, 75_000, `Q40b${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  expect((await plain(key, "Zalo", "không khớp mẫu nào")).status).toBe(200);
+
+  await login(page, u);
+  const card = page.getByTestId("sync-summary");
+  await expect(card).toContainText("The bank recorded 2 transactions");
+  await expect(card).toContainText("1 notification could not be read");
+  await expect(page.getByTestId("sync-badge")).toHaveText("3");
+
+  // Done khi còn khoản chưa phân loại: nhắc một lần, không chặn.
+  await page.getByTestId("sync-summary-done").click();
+  await expect(page.getByTestId("sync-summary-warn")).toContainText("2 still without a category");
+
+  // Chọn danh mục cho khoản chi 30k (danh sách chỉ có danh mục chi).
+  await page.getByTestId("sync-summary-list").locator("li", { hasText: "30,000" }).getByTestId("sync-summary-category").click();
+  await page.getByRole("button", { name: cat!.name }).last().click();
+  await expect.poll(async () => (await admin.from("transactions").select("category_id").eq("user_id", u.id).eq("amount", 30_000).single()).data?.category_id)
+    .toBe(cat!.id);
+  expect(await balanceOf(u.id, "VCB")).toBe(75_000); // đổi danh mục không đổi tiền
+
+  await page.getByTestId("sync-summary-done").click();
+  await expect(card).not.toContainText("The bank recorded");
+  await page.reload();
+  await expect(page.getByTestId("sync-summary")).toContainText("1 notification could not be read"); // chỉ còn dòng Unparsed
+  await expect(page.getByTestId("sync-summary")).not.toContainText("The bank recorded");
+  await expectLedgerConsistent(u.id);
 });

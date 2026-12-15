@@ -33,6 +33,7 @@ import { createWallet, adjustWalletBalance, saveTransactions, describeMoneyError
 import { Select } from "@/components/ui/select";
 import { z } from "zod";
 import { customToast } from "@/components/ui/custom-toast";
+import SyncSummaryCard from "./sync-summary";
 
 interface Wallet {
   id: string;
@@ -447,6 +448,8 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
+          <SyncSummaryCard onChanged={fetchDashboardData} />
+
           {/* 1. NET WORTH SUMMARY CARD */}
           <div className="rounded-3xl bg-card border border-border p-6 relative overflow-hidden shadow-sm">
             <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 dark:bg-emerald-500/10 blur-[40px] rounded-full pointer-events-none" />

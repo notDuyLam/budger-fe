@@ -94,3 +94,7 @@
 | 2026-12-09 | Đổi nút chuông giả trên Header thành lối vào màn Bank Sync | BottomNav mobile đã đủ 5 mục; Sidebar chỉ có trên PC |
 | 2026-12-09 | Edge function import `npm:@supabase/supabase-js@2` trực tiếp, bỏ `deno.json` | Deploy `--use-api` không đọc import map ở thư mục cha |
 | 2026-12-08 | Phần bóc tách (mẫu) viết TypeScript thuần trong `supabase/functions/_shared/`, test bằng Vitest | Agent chạy được không cần Deno; edge function import lại đúng file đó |
+| 2026-12-16 | Chạy pgTAP trên staging bằng script Node (`npm run test:db:staging`, thêm devDependency `pg`), không qua Supabase CLI | `supabase test db` luôn cần Docker; script chỉ chạy file tự bọc `begin; ... rollback;`, chặn nếu DB không phải staging |
+| 2026-12-16 | Hỏi trùng Q39 nằm ở trang Transactions (`saveWithTwinCheck`), tra bằng truy vấn đọc thường, lỗi thì bỏ qua | Không thêm hàm DB; không để bước kiểm tra phụ chặn việc ghi chép |
+| 2026-12-16 | Đổi danh mục trên thẻ tóm tắt đi qua `save_transaction` (giữ số tiền, ví, loại) | Đúng luật mọi ghi giao dịch qua money.ts; cùng số tiền nên trigger không kiểm số dư âm lại |
+| 2026-12-16 | Sửa pgTAP 008: đếm dòng theo user A thay vì cả bảng | Test cũ chỉ đúng trên DB trống; staging có dữ liệu E2E |

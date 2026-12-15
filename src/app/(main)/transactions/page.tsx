@@ -51,6 +51,7 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { z } from "zod";
 import { customToast } from "@/components/ui/custom-toast";
 import { aiErrorMessage } from "@/lib/ai/error-message";
+import { findSyncedTwin, freshEditRow, markSyncReviewed, type SyncedTwin } from "@/lib/bank-sync";
 import {
   saveTransactions,
   deleteTransaction,
@@ -296,6 +297,13 @@ function TransactionsContent() {
     amount: number;
     walletName: string;
     onConfirm: () => Promise<void>;
+  } | null>(null);
+  // Q39: ngân hàng đã ghi khoản sắp lưu
+  const [twinConfirm, setTwinConfirm] = useState<{
+    twin: SyncedTwin;
+    walletName: string;
+    onUpdate: () => Promise<void>;
+    onNew: () => Promise<void>;
   } | null>(null);
   // Xem trước cách chia một lần trả (Q11), lấy từ hàm DB plan_repayment
   const [repayPreview, setRepayPreview] = useState<{ debt_id: string; amount: number }[] | null>(null);
@@ -595,28 +603,56 @@ function TransactionsContent() {
       note: data.note?.trim() || null,
     };
 
-    const doSave = async () => {
+    const doSave = async (rows: SaveRow[], merged: boolean) => {
       setSubmitting(true);
       try {
-        await saveTransactions(supabase, [row]);
+        await saveTransactions(supabase, rows);
         setIsFormOpen(false);
         await refreshAfterWrite();
-        customToast.success(editingTx ? "Transaction updated!" : "Transaction saved!");
+        customToast.success(merged ? "Bank entry updated!" : editingTx ? "Transaction updated!" : "Transaction saved!");
+        return true;
       } catch (err) {
         console.error("Error saving transaction:", err);
         customToast.error(describeMoneyError(err));
+        return false;
       } finally {
         setSubmitting(false);
       }
     };
+    const start = () => saveWithTwinCheck([row], doSave);
 
     // Sửa giao dịch cũ: chỉ hỏi khi số tiền hoặc loại đổi (sửa ghi chú của khoản 10 triệu thì không hỏi).
     if (needsLargeConfirm(row.type, amt) && (!editingTx || Number(editingTx.amount) !== amt || editingTx.type !== row.type)) {
-      setLargeConfirm({ type: row.type, amount: amt, walletName: wallets.find(w => w.id === row.wallet_id)?.name || "", onConfirm: doSave });
+      setLargeConfirm({ type: row.type, amount: amt, walletName: wallets.find(w => w.id === row.wallet_id)?.name || "", onConfirm: start });
     } else {
-      await doSave();
+      await start();
     }
   });
+
+  // Q39: trước khi lưu MỚI một khoản thu/chi, nếu ngân hàng đã ghi khoản này (cùng ví, số tiền, ±2 giờ) thì hỏi
+  // cập nhật dòng ngân hàng hay vẫn ghi mới. Sửa giao dịch cũ (có id) và loại khác thì lưu thẳng.
+  const saveWithTwinCheck = async (rows: SaveRow[], save: (rows: SaveRow[], merged: boolean) => Promise<boolean>) => {
+    setSubmitting(true);
+    const twin = rows.length === 1 ? await findSyncedTwin(supabase, rows[0]) : null;
+    setSubmitting(false);
+    if (!twin) { await save(rows, false); return; }
+    setTwinConfirm({
+      twin,
+      walletName: wallets.find(w => w.id === twin.wallet_id)?.name || "",
+      onUpdate: async () => {
+        let row: SaveRow;
+        try {
+          row = await freshEditRow(supabase, twin.id, rows[0]);
+        } catch (err) {
+          customToast.error(describeMoneyError(err));
+          return;
+        }
+        // Chỉ đánh dấu đã xem khi cập nhật thành công (reviewer S2b #3); đánh dấu chỉ để thẻ Dashboard bớt một dòng.
+        if (await save([row], true)) await markSyncReviewed(supabase, [twin.id]).catch(() => {});
+      },
+      onNew: async () => { await save(rows, false); },
+    });
+  };
 
   // Tải lại giao dịch, ví (số dư) và đối tác sau mỗi lần ghi
   const refreshAfterWrite = async () => {
@@ -921,10 +957,10 @@ function TransactionsContent() {
       }];
     };
 
-    const saveAICard = async () => {
+    const saveAICard = async (rows: SaveRow[], merged: boolean) => {
       setSubmitting(true);
       try {
-        await saveTransactions(supabase, buildRows());
+        await saveTransactions(supabase, rows);
         await refreshAfterWrite();
 
         const updatedCard = { ...card, status: "saved" as const };
@@ -945,16 +981,19 @@ function TransactionsContent() {
         } else if (card.category) {
           successText += ` (Category: ${card.category}).`;
         }
+        if (merged) successText = `✅ The bank had already recorded this. Updated that entry with **${card.description}** (${formatCurrency(card.amount)}), no money was added twice.`;
         if (card.note) successText += `\nNote: *"${card.note}"*`;
         if (card.due_date) successText += `\nDue Date: *"${new Date(card.due_date).toLocaleDateString()}"*`;
 
         setMessages((prev) => prev.map((msg) => msg.id === msgId && msg.confirmationCard
           ? { ...msg, text: successText, confirmationCard: updatedCard }
           : msg));
-        customToast.success(`Transaction "${card.description}" saved!`);
+        customToast.success(merged ? "Bank entry updated!" : `Transaction "${card.description}" saved!`);
+        return true;
       } catch (err) {
         console.error("Error saving AI card:", err);
         customToast.error(describeMoneyError(err));
+        return false;
       } finally {
         setSubmitting(false);
       }
@@ -965,11 +1004,11 @@ function TransactionsContent() {
         // Tên đối tác do AI đoán: hỏi lại trước khi tạo. Đối tác và giao dịch được ghi cùng lúc.
         setPartnerConfirmData({
           partnerName: card.partner.trim(),
-          onConfirm: saveAICard,
+          onConfirm: () => saveWithTwinCheck(buildRows(), saveAICard),
           onCancel: () => {}
         });
       } else {
-        await saveAICard();
+        await saveWithTwinCheck(buildRows(), saveAICard);
       }
     };
 
@@ -2020,6 +2059,52 @@ function TransactionsContent() {
                 </button>
               </div>
             </form>
+          </div>
+        </Portal>
+      )}
+
+      {/* --- Q39: BANK ALREADY RECORDED THIS (above the form modal) --- */}
+      {twinConfirm && (
+        <Portal>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 animate-fade-in" role="alertdialog" aria-labelledby="twin-title">
+            <div className="w-full max-w-sm bg-card border-2 border-sky-500/50 rounded-3xl p-6 space-y-4 shadow-xl animate-scale-up text-foreground font-sans" data-testid="twin-confirm">
+              <h3 id="twin-title" className="text-sm font-bold font-heading text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4" /> The bank already recorded this
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Bank sync saved <span className="font-bold text-foreground">{formatCurrency(Number(twinConfirm.twin.amount))}</span>
+                {twinConfirm.walletName && <> in <span className="font-bold text-foreground">{twinConfirm.walletName}</span></>}
+                {" "}at {new Date(twinConfirm.twin.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                {twinConfirm.twin.description && <> (&ldquo;{twinConfirm.twin.description}&rdquo;)</>}.
+                <br />Is it the same purchase?
+              </p>
+              <div className="flex flex-col gap-2 pt-3 border-t border-border">
+                <button
+                  type="button"
+                  autoFocus
+                  data-testid="twin-update"
+                  onClick={async () => { const next = twinConfirm.onUpdate; setTwinConfirm(null); await next(); }}
+                  className="w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold transition-colors cursor-pointer text-xs"
+                >
+                  Same one: update the bank entry
+                </button>
+                <button
+                  type="button"
+                  data-testid="twin-new"
+                  onClick={async () => { const next = twinConfirm.onNew; setTwinConfirm(null); await next(); }}
+                  className="w-full py-2 rounded-xl bg-accent border border-border text-foreground font-semibold transition-colors cursor-pointer text-xs"
+                >
+                  Different purchase: save as new
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTwinConfirm(null)}
+                  className="w-full py-1.5 text-muted-foreground hover:text-foreground text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
           </div>
         </Portal>
       )}

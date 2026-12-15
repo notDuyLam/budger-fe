@@ -9,7 +9,6 @@
 
 | # | Câu hỏi | Đề xuất | Mặc định tạm dùng | Ảnh hưởng | Trạng thái |
 |---|---|---|---|---|---|
-| Q39 | Ngân hàng báo trước, anh ghi tay (form/AI) sau cùng khoản đó: hiện bị trừ 2 lần | A: lúc Lưu, nếu có dòng Synced cùng ví, cùng chiều, cùng số tiền trong ±2 giờ thì hỏi "Ngân hàng đã ghi khoản này" → [Cập nhật dòng ngân hàng (mô tả, danh mục)] / [Vẫn ghi mới]. B: tự gộp không hỏi. C: không làm, chỉ dựa cảnh báo lệch số dư | Chưa làm (C) | Form giao dịch, AI, `save_transaction` | Chờ |
 
 ---
 
@@ -55,3 +54,6 @@
 | Q36 | Thông báo thật nằm trên staging ở S1-S3 | A: đồng ý, xóa sau nghiệm thu | 2026-12-08 | |
 | Q37 | "Túi Thần Tài" của MoMo | A: ví riêng "Túi Thần Tài" (ví sinh lời) | 2026-12-08 | |
 | Q38 | Thay đổi DB của đồng bộ ngân hàng | A: duyệt danh sách (sync_keys, user_id + RLS, ví/danh mục cho mẫu, bank_matched_at, hàm save_synced_transaction); staging trước, production lúc nghiệm thu | 2026-12-08 | Chi tiết ở spec |
+| Q39 | Ghi tay/AI sau khi ngân hàng đã ghi cùng khoản (bị trừ 2 lần) | A: lúc Lưu khoản thu/chi mới, có dòng Synced cùng ví, loại, số tiền ±2 giờ thì hỏi [Cập nhật dòng ngân hàng] / [Vẫn ghi mới] | 2026-12-16 | Kèm yêu cầu thêm: tóm tắt khi vào lại app (Q40, Q41) |
+| Q40 | Thẻ tóm tắt "ngân hàng đã ghi N khoản" hiện ở đâu | A: thẻ đầu Dashboard (không chặn màn hình), số đếm trên nút chuông; chọn danh mục tại chỗ, Done thì nhắc một lần nếu còn khoản chưa phân loại | 2026-12-16 | |
+| Q41 | Nhớ "đã xem" ở đâu | A: trong DB (`raw_notifications.reviewed_at`), xem ở máy này thì máy khác không hiện lại | 2026-12-16 | Kèm: agent tự chạy pgTAP trên staging (`npm run test:db:staging`) |

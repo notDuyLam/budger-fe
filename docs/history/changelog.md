@@ -6,6 +6,32 @@
 
 ---
 
+## 2026-12-16: Đồng bộ ngân hàng, Q39-Q41 (hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard), trên staging
+
+**Đã làm**
+- **Hỏi trùng khi ghi tay (Q39):** lưu một khoản thu/chi mới (form hoặc chat AI) mà ngân hàng đã ghi khoản cùng ví, cùng số tiền
+  trong ±2 giờ thì app hỏi: *cập nhật dòng ngân hàng* (không cộng/trừ thêm tiền, chỉ lấy mô tả, danh mục, ghi chú anh vừa nhập) hay
+  *ghi mới*. Mua 2 khoản giống hệt thì lần thứ hai được hỏi về dòng ngân hàng còn lại.
+- **Thẻ tóm tắt trên Dashboard (Q40, Q41):** "Ngân hàng đã ghi N khoản" kèm danh sách, chọn danh mục ngay tại chỗ, số khoản ngân hàng
+  xác nhận khoản anh đã tự ghi, số thông báo chưa đọc được. Bấm Done thì không hiện lại, kể cả trên máy khác. Nút chuông có số đếm.
+- **Agent tự chạy pgTAP trên staging** (`npm run test:db:staging`, không cần Docker). Mỗi file chạy rồi hoàn tác, chặn nếu không phải staging.
+
+**Test**: Vitest 112/112. E2E staging 74/74 (thêm Q39 và Q40/Q41 trên mobile + desktop). pgTAP **10/10 file** trên staging (lần
+đầu chạy 008, 009; sửa 008 đếm theo user thay vì cả bảng). Lint 37 lỗi (không tăng). Build xanh.
+
+**Reviewer**: 0 Cao. Đã sửa 2 Trung bình: đổi danh mục từ dữ liệu cũ có thể đưa số tiền về giá trị cũ (nay đọc lại dòng ngay trước khi
+lưu); 2 khoản giống hệt bị hỏi lại đúng dòng vừa gộp. Đã sửa 4 Thấp: đánh dấu đã xem cả khi lưu lỗi, số trên chuông lệch thẻ và không
+tự cập nhật, chờ mạng không giới hạn (nay tối đa 3 giây), script pgTAP chặn file có commit. Còn BUG-041 (Thấp).
+
+**Quyết định mới**: DECISIONS 2026-12-16 (pgTAP qua script Node, hỏi trùng không cần hàm DB mới, đổi danh mục qua save_transaction).
+
+**Chờ anh**: thông báo thật (MoMo tiền ra, HSBC, ZaloPay); danh sách ví + số dư.
+
+**Rủi ro**: BUG-041 (ghi tay đúng lúc thông báo tới, dưới 1 giây). Đổi danh mục vẫn có khe rất nhỏ giữa lúc đọc lại và lúc lưu;
+hàm DB "chỉ đổi danh mục" sẽ đóng hẳn nhưng cần sửa DB, để sau nếu cần.
+
+---
+
 ## 2026-12-16: Đồng bộ ngân hàng, mốc S2 (ghi tiền từ thông báo), trên staging
 
 **Đã làm**

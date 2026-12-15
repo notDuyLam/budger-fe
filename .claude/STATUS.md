@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0, S1, S2 code xong và đã lên staging** (2026-12-16); chờ thông báo thật + Q39 (nhánh `bank-sync`).
+> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0, S1, S2 + Q39-Q41 (hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard) code xong và đã lên staging** (2026-12-16); chờ thông báo thật + danh sách ví (nhánh `bank-sync`).
 
 ---
 
@@ -24,7 +24,7 @@
   (còn `.claude/skills/`, `.vscode/`, `skills-lock.json` chưa track, là đồ của agent và editor, cứ để nguyên).
 
 ### Môi trường để chạy được
-- **Staging (từ 2026-12-07):** agent chạy được E2E bằng `E2E_TARGET=staging npx playwright test` (`.env.staging`, không commit). pgTAP vẫn do người dùng chạy.
+- **Staging (từ 2026-12-07):** agent chạy được E2E bằng `E2E_TARGET=staging npx playwright test` (`.env.staging`, không commit) và pgTAP bằng `npm run test:db:staging` (từ 2026-12-16).
 - Agent chỉ chạy `npm test` (Vitest), `npm run lint`, `npm run build`. **Cấm chạy test cần Docker** (`test:db`, `test:e2e`, `supabase start`) từ 2026-11-16: làm máy hết RAM. Agent chỉ chạy `npm test`, `npm run lint`, `npm run build`. Cần kiểm DB/giao diện thì viết kịch bản test thủ công và nhờ người dùng chạy.
 - Lint đang có **37 lỗi** (từ trước đại tu, giảm dần khi viết lại code). Luật: không được tăng thêm, file mới phải sạch (BACKLOG K3).
 - **Cấm** dùng `--linked` với `test:db` hay `db reset`, vì sẽ chạm hoặc xóa production (`docs/reference/deployment.md`).
@@ -43,14 +43,14 @@
 
 | Việc | Chờ gì | Ảnh hưởng |
 |---|---|---|
-| Đồng bộ ngân hàng | Q39 (ghi tay sau thông báo); thông báo thật 3-7 ngày (MoMo tiền ra, HSBC, ZaloPay); danh sách ví + số dư cho staging; pgTAP 008, 009 | Chốt mẫu HSBC/MoMo/ZaloPay; dữ liệu staging của anh |
+| Đồng bộ ngân hàng | Thông báo thật 3-7 ngày (MoMo tiền ra, HSBC, ZaloPay); danh sách ví + số dư cho staging | Chốt mẫu HSBC/MoMo/ZaloPay; dữ liệu staging của anh |
 
 ---
 
 ## 4. IN PROGRESS
 | Việc | Ghi chú |
 |---|---|
-| Đồng bộ ngân hàng S3 | Cảnh báo ví âm, lệch số dư, chưa phân loại (làm tiếp khi được) |
+| Đồng bộ ngân hàng S3 | Cảnh báo ví âm, lệch số dư (phần "chưa phân loại" đã có trong thẻ tóm tắt Q40) |
 
 ---
 

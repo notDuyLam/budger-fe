@@ -133,4 +133,10 @@ toàn và chưa rõ đã deploy tới đâu. Vì vậy mình đề xuất **chư
 - `/api/unparsed` và các server action dùng service role, không kiểm tra đăng nhập. `raw_notifications` và `parser_templates`
   không có `user_id`, và RLS cho mọi user đọc toàn bộ. Xem Q2.
 - (Cũ) Hiện trạng ở trên là bản thử nghiệm; bản hiện tại theo Spec. App chuyển tiếp: MacroDroid (`reference/macrodroid-setup.md`).
-- **Ghi tay SAU khi thông báo đã tới** (ví dụ ngân hàng báo trước, anh chat "vừa mua bánh mì 20k" sau): hiện bị trừ 2 lần. Chờ anh chọn cách xử lý (Q39).
+- **Ghi tay SAU khi thông báo đã tới** (Q39, đã làm 2026-12-16): khi Lưu một khoản thu/chi **mới** (form hoặc thẻ AI) mà đã có dòng
+  Synced cùng ví, cùng loại, cùng số tiền trong ±2 giờ, app hỏi **[Cập nhật dòng ngân hàng]** (giữ số tiền/ví/loại của ngân hàng, lấy
+  mô tả, danh mục, ghi chú vừa nhập) / **[Ghi mới]** / Hủy. Sửa giao dịch cũ, chuyển ví, nợ thì không hỏi. Lỗi khi tra thì lưu như thường.
+- **Tóm tắt khi vào lại app** (Q40, Q41): thẻ đầu Dashboard liệt kê các khoản ngân hàng đã ghi mà anh chưa xem (khoản `created`),
+  số khoản ngân hàng xác nhận khoản anh đã tự ghi (`matched`), số thông báo chưa đọc được (link Bank Sync). Khoản thu/chi chưa có danh mục
+  có ô chọn ngay tại chỗ (chỉ danh mục cùng loại). **Done** đánh dấu đã xem trong DB (`reviewed_at`); còn khoản chưa phân loại thì nhắc
+  một lần, bấm lần nữa là bỏ qua. Nút chuông có số đếm = chưa xem + chưa đọc được.

@@ -53,8 +53,8 @@ delete from public.sync_keys;
 update public.parser_templates set template = 'hacked';
 
 reset role;
-select is((select count(*) from public.raw_notifications), 1::bigint, 'B không xóa được thông báo của A');
-select is((select count(*) from public.sync_keys), 1::bigint, 'B không xóa được khóa của A');
+select is((select count(*) from public.raw_notifications where user_id = '00000000-0000-0000-0000-00000000000a'), 1::bigint, 'B không xóa được thông báo của A');
+select is((select count(*) from public.sync_keys where user_id = '00000000-0000-0000-0000-00000000000a'), 1::bigint, 'B không xóa được khóa của A');
 select is((select count(*) from public.parser_templates where template = 'hacked'), 0::bigint, 'B không sửa được mẫu của A');
 
 select * from finish();

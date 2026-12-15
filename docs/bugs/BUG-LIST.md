@@ -47,6 +47,7 @@
 | BUG-038 | Mẫu chi có thể gắn danh mục loại thu (trigger chỉ kiểm chủ sở hữu) | Thấp | Đã sửa (S2) | Đồng bộ ngân hàng | Reviewer S1 |
 | BUG-039 | Sửa số tiền/ví của dòng đã khớp ngân hàng thì nhãn "Bank ✓" vẫn giữ (chỉ hiển thị) | Thấp | Mới | Đồng bộ ngân hàng | Reviewer S2 |
 | BUG-040 | "Process waiting" xử lý tuần tự tối đa 500 dòng, có thể quá giờ chạy của Vercel (phần đã xử lý vẫn đúng, bấm lại là xong) | Thấp | Mới | Đồng bộ ngân hàng | Reviewer S2 |
+| BUG-041 | Ghi tay đúng lúc thông báo ngân hàng cùng khoản đang được xử lý (cách nhau dưới 1 giây): cả hai bên đều chưa thấy nhau nên ghi 2 dòng. S3 (đối soát số dư) sẽ phát hiện | Thấp | Mới | Đồng bộ ngân hàng | Reviewer S2b |
 
 ## Chi tiết
 

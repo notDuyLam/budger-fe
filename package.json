@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:staging": "node scripts/dev-staging.mjs",
+    "test:db:staging": "node scripts/pgtap-staging.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -38,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
+    "pg": "^8.23.1",
     "supabase": "2.119.0",
     "tailwindcss": "^4",
     "typescript": "^5",

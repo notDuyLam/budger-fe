@@ -152,5 +152,6 @@ pgTAP: `supabase/tests/008_bank_sync_s1.sql`. S2 sẽ thêm `save_synced_transac
 |---|---|---|
 | `save_synced_transaction(raw_id, template_id, amount, description, ref, bank_balance)` → text | **chỉ service role** | Chống trùng → khớp giao dịch tự ghi (±2 giờ, cùng ảnh hưởng lên ví) → nếu không thì tạo dòng `source = notification`. Ghi `balance_diff`. Trả `created/matched/duplicate/unparsed` |
 | `ignore_notification(id)` | người dùng | Đánh dấu bỏ qua một thông báo `pending/unparsed` |
+| `mark_sync_reviewed(transaction_ids[])` → số dòng | người dùng | Đánh dấu đã xem (`raw_notifications.reviewed_at`) các thông báo `created/matched` của mình, cho thẻ tóm tắt Dashboard (Q40, Q41) |
 
 pgTAP: `supabase/tests/009_bank_sync_s2.sql`.

@@ -48,7 +48,8 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 - `npm install`; `npm run dev` (http://localhost:3000); `npm run lint`; `npm run build`
 - Test: `npm test` (Vitest, `src/**/*.test.ts`). **Cấm chạy test cần Docker** (`test:db`, `test:e2e`, `supabase start`) từ 2026-11-16: làm máy hết RAM. Agent chỉ chạy `npm test`, `npm run lint`, `npm run build`. Cần kiểm DB/giao diện thì viết kịch bản test thủ công và nhờ người dùng chạy.
   (Vẫn giữ và viết thêm file pgTAP `supabase/tests/`, Playwright `e2e/` để người dùng chạy khi muốn.)
-  **Được** chạy E2E trên project Supabase staging (không cần Docker, từ 2026-12-07): `E2E_TARGET=staging npx playwright test` (đọc `.env.staging`, tự dừng nếu trùng production; server E2E là bản build, không phải `next dev`). pgTAP vẫn do người dùng chạy.
+  **Được** chạy E2E trên project Supabase staging (không cần Docker, từ 2026-12-07): `E2E_TARGET=staging npx playwright test` (đọc `.env.staging`, tự dừng nếu trùng production; server E2E là bản build, không phải `next dev`).
+  **Được** chạy pgTAP trên staging (không cần Docker, từ 2026-12-16): `npm run test:db:staging [file...]` (chỉ chạy file bọc `begin; ... rollback;`, tự dừng nếu không phải staging).
 - Chạy một test: `npx vitest run <file> -t "<tên>"` · `npx supabase test db supabase/tests/<file>.sql` · `npx playwright test e2e/<file> --project=mobile`
 - **Cấm** `--linked` với `supabase test db` / `db reset` (chạm production).
 

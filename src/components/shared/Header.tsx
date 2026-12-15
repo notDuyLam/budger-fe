@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Bell, User, Sun, Moon, LogOut } from "lucide-react";
 import { useAuth } from "@/components/shared/AuthProvider";
+import { supabase } from "@/lib/supabase";
+import { SYNC_REVIEWED_EVENT } from "@/lib/bank-sync";
 
 export default function Header() {
   const pathname = usePathname();
@@ -22,6 +24,24 @@ export default function Header() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Q40: số đếm trên nút chuông = giao dịch ngân hàng đã ghi chưa xem (đếm theo giao dịch, như thẻ Dashboard: chuyển ví
+  // 2 thông báo vẫn là 1) + thông báo chưa đọc được. Tải lại khi đổi trang và khi vừa bấm Done/cập nhật.
+  const [syncCount, setSyncCount] = useState(0);
+  useEffect(() => {
+    if (!user) return;
+    const load = async () => {
+      const [{ data }, { count }] = await Promise.all([
+        supabase.from("raw_notifications").select("transaction_id")
+          .in("status", ["created", "matched"]).is("reviewed_at", null).not("transaction_id", "is", null).limit(200),
+        supabase.from("raw_notifications").select("id", { count: "exact", head: true }).in("status", ["pending", "unparsed"]),
+      ]);
+      setSyncCount(new Set((data || []).map((r) => r.transaction_id)).size + (count || 0));
+    };
+    load();
+    window.addEventListener(SYNC_REVIEWED_EVENT, load);
+    return () => window.removeEventListener(SYNC_REVIEWED_EVENT, load);
+  }, [user, pathname]);
 
   useEffect(() => {
     // Sync React state with active class on html element
@@ -93,6 +113,11 @@ export default function Header() {
           className="relative p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground transition-colors"
         >
           <Bell className="h-4 w-4" />
+          {syncCount > 0 && (
+            <span data-testid="sync-badge" className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-sky-500 text-slate-950 text-[9px] font-bold flex items-center justify-center">
+              {syncCount > 99 ? "99+" : syncCount}
+            </span>
+          )}
         </Link>
 
         {/* Profile Avatar & Interactive Dropdown Menu */}
