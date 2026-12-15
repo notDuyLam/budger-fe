@@ -31,9 +31,12 @@
 4. Lưu macro, bật macro.
 
 ## 3. Kiểm tra
-1. Trong macro, chọn Action HTTP Request → **Test action**. Kết quả đúng: mã **200**. Mã **401** là khóa sai.
-2. Mở Budger → Bank Sync → bấm làm mới: thông báo thử hiện ở danh sách, nhãn "Received".
-3. Dùng điện thoại bình thường 3-7 ngày (chi tiêu, nhận tiền, chuyển khoản qua cả 4 app). Thông báo thật sẽ tự về staging.
+1. Chạy thử: trong màn sửa macro, **chạm vào ô action HTTP Request** → chọn **Test action** (Thử hành động). Không thấy thì mở
+   menu **⋮** của macro → **Test macro** (Chạy thử). Lúc chạy thử chưa có thông báo thật, nên nội dung gửi lên có thể rỗng.
+2. Xem kết quả: MacroDroid thường không hiện mã trả về. Báo agent "đã test lúc HH:MM", agent sẽ đọc staging và xác nhận
+   (bản web hiện tại trỏ vào production, nên chưa xem được màn Bank Sync của staging).
+3. Cách chắc nhất: tạo một thông báo thật, ví dụ chuyển 1.000đ giữa hai tài khoản của mình, rồi báo agent kiểm.
+4. Dùng điện thoại bình thường 3-7 ngày (chi tiêu, nhận tiền, chuyển khoản qua cả 4 app). Thông báo thật sẽ tự về staging.
 
 ## Khi lộ khóa hoặc đổi điện thoại
 Vào Bank Sync → "Create new key" (bấm 2 lần để xác nhận). Khóa cũ hết tác dụng ngay. Dán khóa mới vào header `x-sync-key`.
