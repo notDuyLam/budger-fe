@@ -43,6 +43,18 @@ describe("parseNotifyBody", () => {
     });
   });
 
+  test("text/plain: nguyên văn giữ dấu + & \" và xuống dòng, app lấy từ query", () => {
+    const raw = 'Số dư TK VCB +500,000 VND\nND: "an trua" & cafe 100%';
+    expect(parseNotifyBody(raw, "text/plain; charset=utf-8", new URLSearchParams("app=VCB%20Digibank"))).toEqual({
+      app: "VCB Digibank",
+      fullText: raw,
+    });
+  });
+
+  test("text/plain thiếu app: lỗi kèm nguyên văn để lưu", () => {
+    expect(parseNotifyBody("x", "text/plain")).toEqual({ error: "invalid_app", raw: "x" });
+  });
+
   test("JSON hợp lệ", () => {
     expect(parseNotifyBody('{"app":"MoMo","text":"x"}', "application/json")).toEqual({ app: "MoMo", fullText: "x" });
   });

@@ -151,11 +151,10 @@ export default function BankSyncPage() {
               <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Phone setup</span>
               <ol className="text-[11px] text-muted-foreground list-decimal pl-4 space-y-1">
                 <li>MacroDroid trigger: Notification Received from your bank apps.</li>
-                <li>Action: HTTP Request, method POST, to the URL below.</li>
+                <li>Action: HTTP Request, method POST, URL below + <code>?app=[not_app_name]</code>.</li>
                 <li>Header <code>x-sync-key</code> = your key.</li>
                 <li>
-                  Body as form fields (<code>application/x-www-form-urlencoded</code>): <code>app</code>, <code>title</code>,{" "}
-                  <code>text</code> = the notification&apos;s app name, title and text.
+                  Content type <code>text/plain</code>, body: notification title and text (<code>[not_title] [notification]</code>).
                 </li>
               </ol>
               <div className="flex gap-2">

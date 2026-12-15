@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
   if (!owner) return json({ error: "unauthorized" }, 401);
 
   // Body hỏng (ví dụ dấu " trong nội dung làm vỡ JSON) vẫn được lưu kèm lý do, để không mất thông báo.
-  const input = parseNotifyBody(await req.text(), req.headers.get("content-type") ?? "");
+  const input = parseNotifyBody(await req.text(), req.headers.get("content-type") ?? "", new URL(req.url).searchParams);
   const row = "error" in input
     ? { app: "(invalid)", text: input.raw, status: "unparsed", reason: input.error }
     : { app: input.app, text: input.fullText };

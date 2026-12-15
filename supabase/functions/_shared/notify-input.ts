@@ -20,13 +20,21 @@ export function validateNotifyBody(body: unknown): NotifyInput | { error: string
 }
 
 /**
- * Đọc body thô theo Content-Type: form (`application/x-www-form-urlencoded`, MacroDroid tự mã hóa) hoặc JSON.
+ * Đọc body theo Content-Type:
+ * - `text/plain` (khuyên dùng với MacroDroid): body = nguyên văn thông báo, tên app ở query `?app=`. Không cần escape gì.
+ * - form (`application/x-www-form-urlencoded`) hoặc JSON.
  * Lỗi thì trả kèm `raw` (cắt 2000 ký tự) để vẫn lưu được nguyên văn.
  */
-export function parseNotifyBody(raw: string, contentType: string): NotifyInput | { error: string; raw: string } {
+export function parseNotifyBody(
+  raw: string,
+  contentType: string,
+  query: URLSearchParams = new URLSearchParams(),
+): NotifyInput | { error: string; raw: string } {
   let body: unknown;
   try {
-    body = contentType.includes("application/x-www-form-urlencoded")
+    body = contentType.includes("text/plain")
+      ? { app: query.get("app"), text: raw }
+      : contentType.includes("application/x-www-form-urlencoded")
       ? Object.fromEntries(new URLSearchParams(raw))
       : JSON.parse(raw);
   } catch {
