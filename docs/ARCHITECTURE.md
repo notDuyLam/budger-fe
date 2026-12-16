@@ -71,7 +71,8 @@ Hàm DB mới (gọi bằng `supabase.rpc`, chạy với quyền của người 
 |---|---|
 | `save_transaction(payload)` | Tạo hoặc sửa giao dịch, tạo đối tác nợ mới nếu cần, gắn khoản trả vào nợ gốc |
 | `delete_transaction(id)` | Xóa giao dịch, hoàn lại số dư, cập nhật trạng thái nợ gốc |
-| `adjust_wallet_balance(wallet_id, new_balance, note)` | Tính chênh lệch so với số dư hiện tại và ghi một dòng `ADJUSTMENT` |
+| `adjust_wallet_balance(wallet_id, new_balance, note, expected_balance)` | Tính chênh lệch so với số dư hiện tại và ghi một dòng `ADJUSTMENT`. Có `expected_balance` mà khác số dư thật thì từ chối (`BALANCE_CHANGED`, 2026-12-17) |
+| `update_transaction_details(id, category_id, description, note)` | Chỉ đổi danh mục/mô tả/ghi chú, không đụng tiền (2026-12-17) |
 
 Chuyển dữ liệu cũ (chạy trên production, **sẽ hỏi lại trước khi chạy**):
 - Giao dịch trả nợ cũ: lấy `direction` từ loại của khoản nợ gốc đã liên kết. Khoản trả không liên kết được với nợ nào

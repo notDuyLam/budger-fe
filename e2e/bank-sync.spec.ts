@@ -349,3 +349,45 @@ test("Q5: đồng bộ ghi khoản chi làm ví thường âm thì Dashboard c�
   await login(page, u);
   await expect(page.getByTestId("sync-negative-alert")).toContainText("VCB is below zero (-20,000 ₫)");
 });
+
+// ---------------- Sửa lỗi cuối: BUG-037, BUG-041 ----------------
+test("BUG-037: quá 60 thông báo/phút cho một tài khoản thì từ chối (429), không lưu", async () => {
+  const u = await newUser("b037");
+  const c = await userClient(u);
+  const { data: key } = await c.rpc("rotate_sync_key");
+  const rows = Array.from({ length: 60 }, (_, i) => ({ user_id: u.id, app: "flood", text: `x${i}`, text_hash: `h${i}`, status: "ignored" }));
+  expect((await admin.from("raw_notifications").insert(rows)).error).toBeNull();
+  const res = await plain(key as string, "VCB Digibank", "thêm một cái");
+  expect(res.status).toBe(429);
+  const { count } = await admin.from("raw_notifications").select("id", { count: "exact", head: true }).eq("user_id", u.id);
+  expect(count).toBe(60);
+});
+
+test("BUG-041: ngân hàng ghi cùng khoản ĐÚNG LÚC anh lưu tay thì hỏi sau khi lưu; chọn bỏ dòng của mình thì chỉ trừ 1 lần", async ({ page }) => {
+  const { u, key } = await setup("b041", { vcb: 100_000 });
+  await login(page, u);
+  await page.goto("/transactions");
+  // Lần kiểm trùng đầu tiên chưa thấy gì; ngay sau đó (trước khi anh lưu) thông báo ngân hàng tới.
+  let fired = false;
+  await page.route(/\/rest\/v1\/transactions\?.*source=eq\.notification/, async (route) => {
+    const response = await route.fetch();
+    if (!fired) {
+      fired = true;
+      expect(await plain(key, "VCB Digibank", vcb("-", 45_000, 55_000, `B041${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+    }
+    await route.fulfill({ response });
+  });
+  await openTxForm(page, "Expense");
+  await page.getByTestId("tx-wallet").click();
+  await page.getByRole("button", { name: /^VCB/ }).last().click();
+  await fillAmountAndDescription(page, "45000", "Cà phê");
+  await saveTxForm(page);
+  await expect(page.getByTestId("twin-confirm")).toContainText("The bank recorded this at the same time");
+  expect(await balanceOf(u.id, "VCB")).toBe(10_000); // lúc này đang bị trừ 2 lần
+
+  await page.getByTestId("twin-update").click();
+  await expectBalance(u.id, "VCB", 55_000);
+  await expect.poll(async () => (await admin.from("transactions").select("description, source").eq("user_id", u.id).eq("type", "EXPENSE")).data)
+    .toEqual([{ description: "Cà phê", source: "notification" }]);
+  await expectLedgerConsistent(u.id);
+});

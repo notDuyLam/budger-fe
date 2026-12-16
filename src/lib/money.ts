@@ -54,7 +54,7 @@ const KNOWN_CODES = new Set([
   "CATEGORY_NOT_OWNED", "PARTNER_NOT_OWNED", "PARTNER_REQUIRED", "REPAYMENT_TARGET_INVALID",
   "DEBT_HAS_REPAYMENTS", "DEBT_AMOUNT_BELOW_PAID", "DEBT_LOCKED", "INVALID_ADJUSTMENT",
   "CREDIT_FLAG_NEGATIVE", "SOURCE_NOT_ALLOWED", "TRANSACTION_NOT_FOUND", "WALLET_NOT_FOUND", "INVALID_PAYLOAD",
-  "WALLET_HAS_TRANSACTIONS", "PARTNER_HAS_TRANSACTIONS",
+  "WALLET_HAS_TRANSACTIONS", "PARTNER_HAS_TRANSACTIONS", "BALANCE_CHANGED",
 ]);
 
 /** Chuyển lỗi PostgREST ({ message, details, code }) thành MoneyError có mã. */
@@ -94,6 +94,10 @@ export function describeMoneyError(err: unknown): string {
     }
     case "INVALID_AMOUNT":
       return "Amount must be a whole number greater than 0.";
+    case "ALREADY_MATCHED":
+      return "The bank has since matched your entry to another notification, so both entries are kept.";
+    case "BALANCE_CHANGED":
+      return "This wallet's balance just changed (maybe a bank notification). Close and open it again, then check the new balance.";
     case "INVALID_TRANSFER":
       return d.reason === "same_wallet"
         ? "Source and destination wallets must be different."
@@ -179,14 +183,32 @@ export async function adjustWalletBalance(
   walletId: string,
   newBalance: number,
   note?: string | null,
+  /** Số dư người dùng đang thấy: DB từ chối (BALANCE_CHANGED) nếu số dư thật đã khác, vd ngân hàng vừa ghi thêm. */
+  expectedBalance?: number,
 ): Promise<string | null> {
   const { data, error } = await client.rpc("adjust_wallet_balance", {
     p_wallet_id: walletId,
     p_new_balance: newBalance,
     p_note: note ?? null,
+    p_expected_balance: expectedBalance ?? null,
   });
   if (error) throw toMoneyError(error);
   return (data as string | null) ?? null;
+}
+
+/** Chỉ đổi danh mục / mô tả / ghi chú (không gửi lại số tiền, ví, loại). Giá trị trống = giữ nguyên. */
+export async function updateTransactionDetails(
+  client: SupabaseClient,
+  id: string,
+  details: { category_id?: string | null; description?: string | null; note?: string | null },
+): Promise<void> {
+  const { error } = await client.rpc("update_transaction_details", {
+    p_id: id,
+    p_category_id: details.category_id || null,
+    p_description: details.description ?? null,
+    p_note: details.note ?? null,
+  });
+  if (error) throw toMoneyError(error);
 }
 
 export interface CreateWalletInput {

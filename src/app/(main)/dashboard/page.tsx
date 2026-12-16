@@ -347,13 +347,9 @@ export default function Dashboard() {
       // Số dư đổi thì ghi một dòng ADJUSTMENT cho phần chênh lệch (Q3).
       const adjust = async () => {
         if (balanceVal !== Number(editingWallet.balance)) {
-          // Số dư đổi trong lúc form mở (vd ngân hàng vừa ghi thêm một khoản) thì không ghi đè, để khoản đó không bị
-          // "xóa tác dụng" (reviewer S3 #2). shortcut: đọc lại rồi mới ghi, còn khe rất nhỏ; đóng hẳn cần hàm DB nhận số dư cũ.
-          const { data: fresh } = await supabase.from("wallets").select("balance").eq("id", editingWallet.id).single();
-          if (fresh && Number(fresh.balance) !== Number(editingWallet.balance)) {
-            throw new Error("WALLET_BALANCE_CHANGED");
-          }
-          await adjustWalletBalance(supabase, editingWallet.id, balanceVal, adjustNote.trim() || null);
+          // Gửi kèm số dư đang thấy: số dư đổi trong lúc form mở (vd ngân hàng vừa ghi thêm) thì DB từ chối (BALANCE_CHANGED),
+          // để khoản vừa ghi không bị "xóa tác dụng" (reviewer S3 #2).
+          await adjustWalletBalance(supabase, editingWallet.id, balanceVal, adjustNote.trim() || null, Number(editingWallet.balance));
         }
       };
       const updateMeta = async () => {
@@ -394,9 +390,7 @@ export default function Dashboard() {
       customToast.success("Wallet updated successfully!");
     } catch (error) {
       console.error("Error updating wallet:", error);
-      customToast.error(error instanceof Error && error.message === "WALLET_BALANCE_CHANGED"
-        ? "This wallet's balance just changed (maybe a bank notification). Close and open it again, then check the new balance."
-        : describeMoneyError(error));
+      customToast.error(describeMoneyError(error));
       fetchDashboardData();
     } finally {
       setSubmitting(false);

@@ -6,6 +6,24 @@
 
 ---
 
+## 2026-12-17: Đồng bộ ngân hàng, sửa hết bug còn lại (BUG-037, 039, 041) + 2 khe "đọc rồi ghi", trên staging
+
+**Đã làm** (anh duyệt sửa DB: "sửa hết lỗi", Q42)
+- **BUG-037:** mỗi tài khoản tối đa 60 thông báo/phút; vượt thì từ chối, không lưu (chặn ghi rác khi lộ khóa).
+- **BUG-039:** sửa số tiền/ví/loại của dòng đã khớp ngân hàng thì tự bỏ nhãn Bank ✓.
+- **BUG-041:** ghi tay đúng lúc ngân hàng ghi cùng khoản: sau khi lưu app kiểm lại, hỏi "bỏ dòng của tôi, giữ dòng ngân hàng" hay giữ cả hai.
+  Dòng của anh đã được thông báo khác khớp vào thì không xóa.
+- Đổi danh mục (thẻ Dashboard) và "cập nhật dòng ngân hàng" (Q39) qua hàm DB mới chỉ đổi danh mục/mô tả/ghi chú: không thể đưa số tiền về số cũ.
+- Sửa số dư ví gửi kèm số dư đang thấy; số dư vừa đổi thì DB từ chối.
+
+**Test**: Vitest, E2E staging, pgTAP 11/11 file (thêm 011): xem commit. Lint 37. Build xanh.
+
+**Reviewer**: 0 Cao. Đã sửa #1 (xóa nhầm dòng đã được khớp), #2 (ghi duyệt, cập nhật ARCHITECTURE/database/spec), #8 (chỉ mục trùng).
+Chấp nhận: #3 (xóa rồi cập nhật là 2 lệnh; lỗi giữa chừng chỉ mất mô tả, tiền vẫn đúng), #6 (thông báo gốc vẫn `matched` sau khi bỏ nhãn,
+chỉ ảnh hưởng hiển thị), #7 (thông báo vượt giới hạn bị mất, ghi trong spec). #4 đưa vào checklist S4.
+
+---
+
 ## 2026-12-16: Đồng bộ ngân hàng, mốc S3 (đối soát số dư, ví âm) + BUG-040, trên staging; gộp vào `overhaul`
 
 **Đã làm**

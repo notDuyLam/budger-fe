@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bankBalanceAlert, findSyncedTwin, freshEditRow, type SyncedTwin } from "./bank-sync";
+import { bankBalanceAlert, findSyncedTwin, type SyncedTwin } from "./bank-sync";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const tw = (id: string, at: string): SyncedTwin => ({
@@ -54,22 +54,6 @@ describe("findSyncedTwin (Q39)", () => {
   test("lỗi khi tra thì không chặn việc lưu", async () => {
     const { client } = fake({ transactions: { data: null, error: { message: "boom" } } });
     expect(await findSyncedTwin(client, { type: "INCOME", amount: 1, wallet_id: "w1" })).toBeNull();
-  });
-});
-
-describe("freshEditRow (reviewer S2b #1)", () => {
-  test("lấy số tiền, ví, loại MỚI NHẤT trong DB; chỉ đổi danh mục, mô tả, ghi chú", async () => {
-    const { client } = fake({ transactions: { data: {
-      id: "t1", type: "EXPENSE", amount: "55000", wallet_id: "w1", category_id: "c9", description: "HIGHLANDS", note: "n",
-    } } });
-    expect(await freshEditRow(client, "t1", { category_id: "c1", description: " Cà phê ", note: "" }))
-      .toEqual({ id: "t1", type: "EXPENSE", amount: 55000, wallet_id: "w1", category_id: "c1", description: "Cà phê", note: "n" });
-    expect(await freshEditRow(client, "t1", {})).toMatchObject({ category_id: "c9", description: "HIGHLANDS" });
-  });
-
-  test("dòng đã bị xóa thì báo TRANSACTION_NOT_FOUND", async () => {
-    const { client } = fake({ transactions: { data: null } });
-    await expect(freshEditRow(client, "t1", {})).rejects.toMatchObject({ code: "TRANSACTION_NOT_FOUND" });
   });
 });
 

@@ -108,6 +108,8 @@ toàn và chưa rõ đã deploy tới đâu. Vì vậy mình đề xuất **chư
 - Mọi bảng mới/sửa có `user_id` + RLS `auth.uid() = user_id` (D2). Web chỉ đọc/sửa của chính mình.
 - `save_synced_transaction` chỉ role `service_role` gọi được. Service role chỉ dùng ở edge function và ở API server sau `requireUser`.
 - Số tiền là số nguyên VND > 0. Đọc số: bỏ đuôi thập phân 2 chữ số (`,00`/`.00`), rồi bỏ mọi dấu ngăn cách.
+- Giới hạn 60 thông báo/phút mỗi tài khoản (BUG-037): vượt thì edge function trả 429 và **không lưu** (thông báo đó mất; điện thoại thật chỉ vài thông báo/phút). Khóa lộ thì tạo khóa mới.
+- Ghi tay đúng lúc ngân hàng ghi cùng khoản (BUG-041): sau khi lưu app kiểm lại; trùng thì hỏi bỏ dòng của mình (giữ dòng ngân hàng) hay giữ cả hai. Dòng của mình đã được thông báo khác khớp vào thì không xóa.
 - Một giao dịch ngân hàng không bao giờ tạo quá 1 dòng tiền, kể cả khi điện thoại gửi lặp, gửi cùng lúc, hoặc xử lý lại Unparsed.
 - Phản hồi cho điện thoại trong vòng vài giây; lỗi DB trả 500 để MacroDroid có thể gửi lại (gửi lại bị chặn trùng ở bước 4).
 - Lệnh Supabase cho staging luôn ghi rõ project staging (CLI đang link production).

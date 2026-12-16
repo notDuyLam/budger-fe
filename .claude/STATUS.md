@@ -50,7 +50,7 @@
 ## 4. IN PROGRESS
 | Việc | Ghi chú |
 |---|---|
-| Đồng bộ ngân hàng | S0-S3 code xong trên staging, đã gộp vào `overhaul`. Còn: chốt mẫu MoMo/HSBC/ZaloPay khi có thông báo thật; BUG-037, 039, 041 (Thấp); S4 production (chờ anh) |
+| Đồng bộ ngân hàng | S0-S3 code xong trên staging, đã gộp vào `overhaul`. Còn: chốt mẫu MoMo/HSBC/ZaloPay khi có thông báo thật; S4 production (chờ anh). Không còn bug mở của đồng bộ ngân hàng (2026-12-17) |
 
 ---
 

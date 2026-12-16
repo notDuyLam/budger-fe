@@ -103,3 +103,7 @@
 | 2026-12-16 | Form sửa ví đọc lại số dư trước khi ghi điều chỉnh, đổi rồi thì từ chối | Không xóa tác dụng khoản ngân hàng vừa ghi trong lúc form mở (reviewer S3 #2); đóng hẳn cần hàm DB nhận số dư cũ |
 | 2026-12-16 | "Process waiting" chạy theo đợt 20 giây, trình duyệt gọi tiếp tối đa 50 lần | BUG-040: không vượt giờ chạy của Vercel |
 | 2026-12-16 | Gộp `bank-sync` vào `overhaul` (fast-forward), tiếp tục làm trên `overhaul`; chưa đụng `main` | Người dùng yêu cầu gộp; production để sau |
+| 2026-12-17 | BUG-037: giới hạn 60 thông báo/phút/tài khoản ở edge function, vượt thì 429 không lưu | Chặn ghi rác khi lộ khóa; điện thoại thật chỉ vài thông báo/phút |
+| 2026-12-17 | BUG-041: kiểm trùng lần 2 ở app sau khi lưu, không khóa chung trong DB | Khóa chỉ xử được một chiều; kiểm lại phủ cả hai thứ tự, không đổi save_transaction |
+| 2026-12-17 | Đổi danh mục/mô tả qua `update_transaction_details`; sửa số dư gửi kèm số dư đang thấy | Đóng hẳn 2 khe "đọc rồi ghi" (reviewer S2b #1, S3 #2) |
+| 2026-12-17 | S4: chạy migration production TRƯỚC khi merge `main` | Bản web mới gọi hàm/tham số DB mới (reviewer #4) |

@@ -49,30 +49,6 @@ export async function findSyncedTwin(client: SupabaseClient, row: SaveRow, now =
   }
 }
 
-/**
- * Dòng sửa gửi save_transaction (hàm này ghi lại cả số tiền, ví, loại): đọc lại dòng NGAY trước khi lưu, để không đưa
- * số tiền về giá trị cũ nếu dòng vừa được sửa ở máy khác (reviewer S2b #1). Chỉ đổi danh mục, mô tả, ghi chú.
- */
-export async function freshEditRow(
-  client: SupabaseClient,
-  id: string,
-  patch: { category_id?: string | null; description?: string | null; note?: string | null },
-): Promise<SaveRow> {
-  const { data, error } = await client.from("transactions")
-    .select("id, type, amount, wallet_id, category_id, description, note").eq("id", id).maybeSingle();
-  if (error) throw toMoneyError(error);
-  if (!data) throw toMoneyError({ message: "TRANSACTION_NOT_FOUND" });
-  return {
-    id: data.id,
-    type: data.type,
-    amount: Number(data.amount),
-    wallet_id: data.wallet_id,
-    category_id: patch.category_id || data.category_id,
-    description: patch.description?.trim() || data.description,
-    note: patch.note?.trim() || data.note,
-  };
-}
-
 /** Báo cho nút chuông tải lại số đếm sau khi đánh dấu đã xem. */
 export const SYNC_REVIEWED_EVENT = "budger:sync-reviewed";
 

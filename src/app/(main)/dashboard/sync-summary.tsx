@@ -6,8 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Landmark, CheckCircle2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { saveTransactions, describeMoneyError } from "@/lib/money";
-import { bankBalanceAlert, freshEditRow, markSyncReviewed, type BankReading } from "@/lib/bank-sync";
+import { updateTransactionDetails, describeMoneyError } from "@/lib/money";
+import { bankBalanceAlert, markSyncReviewed, type BankReading } from "@/lib/bank-sync";
 import { customToast } from "@/components/ui/custom-toast";
 import { Select } from "@/components/ui/select";
 
@@ -108,8 +108,8 @@ export default function SyncSummaryCard<W extends WalletLite>({ onChanged, walle
   const setCategory = async (tx: Tx, categoryId: string) => {
     setBusy(true);
     try {
-      // Sửa qua save_transaction, đọc lại dòng ngay trước khi lưu (không đưa số tiền về giá trị cũ): chỉ đổi danh mục.
-      await saveTransactions(supabase, [await freshEditRow(supabase, tx.id, { category_id: categoryId })]);
+      // Chỉ đổi danh mục qua hàm DB, không gửi lại số tiền/ví/loại (không thể đưa số tiền về giá trị cũ).
+      await updateTransactionDetails(supabase, tx.id, { category_id: categoryId });
       setItems((prev) => prev.map((i) => i.tx.id === tx.id ? { ...i, tx: { ...i.tx, category_id: categoryId } } : i));
       onChanged?.();
     } catch (err) {

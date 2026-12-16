@@ -89,7 +89,8 @@ Cập nhật chỉ cột `wallet_balance_after` (khi tính lại lịch sử) kh
 | `save_transaction(p_rows jsonb, p_request_id uuid) → jsonb` | **App dùng hàm này** (BUG-015, migration `20261207130000`). Bọc quanh hàm 1 tham số: lưu `p_request_id` vào bảng `save_requests`; gọi lại cùng mã thì trả kết quả lần trước, không ghi thêm. Lần lưu lỗi thì mã bị hủy theo, gửi lại được |
 | `save_transaction(p_rows jsonb) → jsonb` | Tạo hoặc sửa **một hoặc nhiều** dòng trong một transaction. Dòng mới làm tiền vào (INCOME, DEBT_BORROWED) được ghi trước (ca trả hộ Q21 không bị chặn khi ví ít tiền); id trả về theo thứ tự đầu vào. Mỗi phần tử: `id` (có = sửa), `type`, `amount`, `wallet_id`, `to_wallet_id`, `category_id`, `debt_partner_id`, `new_partner_name`, `repays_transaction_id`, `split` (lần trả mới, mặc định true), `due_date`, `description`, `note`. Khi sửa phải gửi đủ trường. Trả về mảng id |
 | `delete_transaction(p_id)` | Xóa một dòng (trigger hoàn số dư, cập nhật nợ gốc) |
-| `adjust_wallet_balance(p_wallet_id, p_new_balance, p_note)` → uuid | Ghi một dòng ADJUSTMENT "Balance adjustment" cho phần chênh lệch. Trả NULL nếu không đổi |
+| `adjust_wallet_balance(p_wallet_id, p_new_balance, p_note, p_expected_balance)` → uuid | Ghi một dòng ADJUSTMENT "Balance adjustment" cho phần chênh lệch. Trả NULL nếu không đổi. `p_expected_balance` (tùy chọn) khác số dư thật thì lỗi `BALANCE_CHANGED` |
+| `update_transaction_details(p_id, p_category_id, p_description, p_note)` | Chỉ đổi danh mục (phải cùng loại thu/chi, của mình), mô tả, ghi chú; NULL/trống = giữ nguyên. Không đụng tiền |
 | `create_wallet(p_name, p_initial_balance, p_is_credit_card, p_is_hidden, p_is_balance_masked, p_color, p_icon)` → uuid | Tạo ví số dư 0, kèm ADJUSTMENT "Initial balance" nếu có số dư ban đầu |
 | `plan_repayment(p_debt_id, p_amount)` → bảng (debt_id, amount) | Cách chia một lần trả (Q11): khoản được chọn trước, rồi các khoản cùng chiều còn nợ của đối tác từ cũ đến mới; phần dư gắn vào khoản cuối. Dùng để xem trước trên thẻ xác nhận |
 | `debt_paid(p_debt_id)` → numeric | Tổng đã trả của một khoản nợ |
@@ -152,6 +153,7 @@ pgTAP: `supabase/tests/008_bank_sync_s1.sql`. S2 sẽ thêm `save_synced_transac
 |---|---|---|
 | `save_synced_transaction(raw_id, template_id, amount, description, ref, bank_balance)` → text | **chỉ service role** | Chống trùng → khớp giao dịch tự ghi (±2 giờ, cùng ảnh hưởng lên ví) → nếu không thì tạo dòng `source = notification`. Ghi `balance_diff`. Trả `created/matched/duplicate/unparsed` |
 | `ignore_notification(id)` | người dùng | Đánh dấu bỏ qua một thông báo `pending/unparsed` |
+| Trigger `tx_clear_bank_match` | (tự động) | Đổi số tiền/ví/ví đích/loại của dòng có `bank_matched_at` thì xóa nhãn Bank ✓ (BUG-039) |
 | `mark_sync_reviewed(transaction_ids[])` → số dòng | người dùng | Đánh dấu đã xem (`raw_notifications.reviewed_at`) các thông báo `created/matched` của mình, cho thẻ tóm tắt Dashboard (Q40, Q41) |
 
 pgTAP: `supabase/tests/009_bank_sync_s2.sql`.

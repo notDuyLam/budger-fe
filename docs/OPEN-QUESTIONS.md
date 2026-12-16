@@ -57,3 +57,4 @@
 | Q39 | Ghi tay/AI sau khi ngân hàng đã ghi cùng khoản (bị trừ 2 lần) | A: lúc Lưu khoản thu/chi mới, có dòng Synced cùng ví, loại, số tiền ±2 giờ thì hỏi [Cập nhật dòng ngân hàng] / [Vẫn ghi mới] | 2026-12-16 | Kèm yêu cầu thêm: tóm tắt khi vào lại app (Q40, Q41) |
 | Q40 | Thẻ tóm tắt "ngân hàng đã ghi N khoản" hiện ở đâu | A: thẻ đầu Dashboard (không chặn màn hình), số đếm trên nút chuông; chọn danh mục tại chỗ, Done thì nhắc một lần nếu còn khoản chưa phân loại | 2026-12-16 | |
 | Q41 | Nhớ "đã xem" ở đâu | A: trong DB (`raw_notifications.reviewed_at`), xem ở máy này thì máy khác không hiện lại | 2026-12-16 | Kèm: agent tự chạy pgTAP trên staging (`npm run test:db:staging`) |
+| Q42 | Sửa nốt BUG-037/039/041 và 2 khe "đọc rồi ghi" (cần sửa DB: trigger, hàm `update_transaction_details`, tham số mới cho `adjust_wallet_balance`) | Đồng ý ("sửa hết lỗi và push lên đi"), chỉ trên staging | 2026-12-17 | |

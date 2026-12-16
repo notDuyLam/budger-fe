@@ -6,6 +6,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { parseNotifyBody, sha256Hex } from "../_shared/notify-input.ts";
 import { makeProcessDb, processNotification } from "../_shared/process.ts";
 
+export const RATE_LIMIT_PER_MINUTE = 60;
+
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -28,6 +30,19 @@ Deno.serve(async (req: Request) => {
     return json({ error: "server_error" }, 500); // 500 để MacroDroid gửi lại
   }
   if (!owner) return json({ error: "unauthorized" }, 401);
+
+  // BUG-037: khóa bị lộ thì kẻ gian gửi được không giới hạn. Giới hạn mỗi tài khoản RATE_LIMIT_PER_MINUTE thông báo/phút
+  // (điện thoại thật chỉ vài thông báo/phút). Vượt thì 429 và KHÔNG lưu; cách xử lý triệt để vẫn là tạo khóa mới.
+  const { count: recent, error: rateErr } = await supabase
+    .from("raw_notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", owner.user_id)
+    .gte("received_at", new Date(Date.now() - 60_000).toISOString());
+  if (rateErr) {
+    console.error("rate check failed:", rateErr.message);
+    return json({ error: "server_error" }, 500);
+  }
+  if ((recent ?? 0) >= RATE_LIMIT_PER_MINUTE) return json({ error: "rate_limited" }, 429);
 
   // Body hỏng (ví dụ dấu " trong nội dung làm vỡ JSON) vẫn được lưu kèm lý do, để không mất thông báo.
   const input = parseNotifyBody(await req.text(), req.headers.get("content-type") ?? "", new URL(req.url).searchParams);
