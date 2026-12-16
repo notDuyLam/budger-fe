@@ -6,6 +6,28 @@
 
 ---
 
+## 2026-12-16: Đồng bộ ngân hàng, mốc S3 (đối soát số dư, ví âm) + BUG-040, trên staging; gộp vào `overhaul`
+
+**Đã làm**
+- Thẻ đồng bộ đầu Dashboard giờ còn **cảnh báo lệch số dư**: "VCB: Budger shows 80,000, the bank says 75,000". Nút **Fix** mở form
+  sửa ví với số dư ngân hàng điền sẵn; anh tự bấm Lưu (không tự sửa, Q33). Thẻ tín dụng nói theo dư nợ.
+  Chỉ so khi chưa có giao dịch nào sau thông báo đó, nên anh ghi bù khoản thiếu thì cảnh báo tự hết, không gợi ý sai.
+- **Cảnh báo ví thường bị âm** do đồng bộ ghi tiền. Ví ẩn thì che số tiền.
+- Form sửa ví: nếu số dư vừa đổi trong lúc form mở (ngân hàng ghi thêm) thì không lưu, báo mở lại.
+- **BUG-040**: "Process waiting" chạy theo đợt 20 giây, tự gọi tiếp, không còn nguy cơ quá giờ chạy.
+- Tự kiểm giao diện bằng ảnh chụp: thẻ đồng bộ và hộp hỏi Q39 ở mobile 390px, light/dark: hiển thị ổn.
+- Gộp nhánh `bank-sync` vào `overhaul` (chưa đụng `main`/production).
+
+**Test**: Vitest 116/116. E2E staging 84/84 (thêm N8, ví âm, ghi bù khoản thiếu, thẻ tín dụng, BUG-040). pgTAP 10/10. Lint 37. Build xanh.
+
+**Reviewer**: 1 Cao (nút Fix gợi ý sai sau khi anh ghi bù khoản thiếu) đã sửa bằng cách so lúc hiển thị. Đã sửa: 2 Trung bình (ghi đè
+số dư vừa đổi; thẻ tín dụng thiếu test, dễ đọc nhầm dấu), 5 Thấp (con trỏ xử lý lại không tiến, sai độ chính xác, ví ít giao dịch bị
+bỏ sót, lộ số ví ẩn, câu mâu thuẫn trong CLAUDE.md). Chấp nhận: cảnh báo ví âm có thể bắt nhầm số âm cũ (DECISIONS).
+
+**Còn lại**: BUG-037 (giới hạn số lần gửi), BUG-039 (nhãn Bank ✓ khi sửa dòng), BUG-041: đều Thấp, đều cần sửa DB/hạ tầng nên chờ anh.
+
+---
+
 ## 2026-12-16: Đồng bộ ngân hàng, Q39-Q41 (hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard), trên staging
 
 **Đã làm**

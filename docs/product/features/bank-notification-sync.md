@@ -96,6 +96,13 @@ toàn và chưa rõ đã deploy tới đâu. Vì vậy mình đề xuất **chư
   thông báo, bỏ qua), Mẫu, Khóa. Lưu mẫu mới thì xử lý lại các thông báo `unparsed` của tài khoản (qua API server có `requireUser`,
   đọc lại nguyên văn đã lưu, không nhận số liệu từ client). Dashboard cảnh báo: ví thường âm do đồng bộ; lệch số dư ngân hàng
   (lần gần nhất của mỗi ví), kèm nút mở form sửa số dư; số giao dịch chưa phân loại; số thông báo Unparsed.
+  **Đã làm (S3, 2026-12-16)**, nằm trong thẻ đồng bộ đầu Dashboard:
+  - Lệch số dư: lấy lần đọc số dư ngân hàng gần nhất của mỗi ví. **Chỉ so khi giao dịch của lần đọc đó vẫn là giao dịch mới nhất của ví**,
+    khi đó so số dư Budger hiện tại với số dư ngân hàng. Có giao dịch sau đó (ghi bù, sửa số dư) thì không cảnh báo, chờ thông báo kế tiếp.
+    Câu hiển thị: "Budger shows X, the bank says Y" (thẻ tín dụng nói theo dư nợ). Nút **Fix** mở form sửa ví với số dư = số dư ngân hàng
+    và ghi chú "Match bank balance"; anh tự bấm Lưu (Q33). Số dư ví đổi trong lúc form mở thì không lưu, báo mở lại.
+  - Ví thường đang âm mà có thông báo ghi vào ví đó: cảnh báo "is below zero".
+  - Ví ẩn: tên vẫn hiện, số tiền che "••••".
 
 ### 3. Ràng buộc
 - Mọi bảng mới/sửa có `user_id` + RLS `auth.uid() = user_id` (D2). Web chỉ đọc/sửa của chính mình.

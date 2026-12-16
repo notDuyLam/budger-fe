@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findSyncedTwin, freshEditRow, type SyncedTwin } from "./bank-sync";
+import { bankBalanceAlert, findSyncedTwin, freshEditRow, type SyncedTwin } from "./bank-sync";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const tw = (id: string, at: string): SyncedTwin => ({
@@ -70,5 +70,30 @@ describe("freshEditRow (reviewer S2b #1)", () => {
   test("dòng đã bị xóa thì báo TRANSACTION_NOT_FOUND", async () => {
     const { client } = fake({ transactions: { data: null } });
     await expect(freshEditRow(client, "t1", {})).rejects.toMatchObject({ code: "TRANSACTION_NOT_FOUND" });
+  });
+});
+
+describe("bankBalanceAlert (S3, Q33)", () => {
+  const rd = (tx: string | null, bank: number | null = 75000) =>
+    ({ wallet_id: "vcb", transaction_id: tx, bank_balance: bank, received_at: "2026-12-16T05:00:00Z" });
+
+  test("giao dịch của thông báo là mới nhất: so số dư hiện tại với ngân hàng", () => {
+    expect(bankBalanceAlert(rd("t1"), "t1", 80000)).toEqual({ diff: 5000, bank_balance: 75000, received_at: "2026-12-16T05:00:00Z" });
+    expect(bankBalanceAlert(rd("t1"), "t1", 75000)).toBeNull();
+  });
+
+  test("có giao dịch sau đó (ghi bù khoản thiếu, sửa số dư): không cảnh báo (reviewer S3 #1)", () => {
+    expect(bankBalanceAlert(rd("t1"), "t2", 75000)).toBeNull();
+    expect(bankBalanceAlert(rd("t1"), "t2", 80000)).toBeNull();
+  });
+
+  test("thẻ tín dụng: số dư ví = − dư nợ", () => {
+    expect(bankBalanceAlert(rd("t1", -1_200_000), "t1", -1_000_000)).toMatchObject({ diff: 200000 });
+  });
+
+  test("không có số dư (ZaloPay) hoặc giao dịch đã bị xóa: không cảnh báo", () => {
+    expect(bankBalanceAlert(rd("t1", null), "t1", 1)).toBeNull();
+    expect(bankBalanceAlert(rd(null), null, 1)).toBeNull();
+    expect(bankBalanceAlert(null, "t1", 1)).toBeNull();
   });
 });

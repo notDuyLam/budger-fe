@@ -98,3 +98,8 @@
 | 2026-12-16 | Hỏi trùng Q39 nằm ở trang Transactions (`saveWithTwinCheck`), tra bằng truy vấn đọc thường, lỗi thì bỏ qua | Không thêm hàm DB; không để bước kiểm tra phụ chặn việc ghi chép |
 | 2026-12-16 | Đổi danh mục trên thẻ tóm tắt đi qua `save_transaction` (giữ số tiền, ví, loại) | Đúng luật mọi ghi giao dịch qua money.ts; cùng số tiền nên trigger không kiểm số dư âm lại |
 | 2026-12-16 | Sửa pgTAP 008: đếm dòng theo user A thay vì cả bảng | Test cũ chỉ đúng trên DB trống; staging có dữ liệu E2E |
+| 2026-12-16 | Cảnh báo lệch số dư tính lúc hiển thị, chỉ khi giao dịch của thông báo vẫn là giao dịch mới nhất của ví; Fix gợi ý đúng số dư ngân hàng | Độ lệch lưu sẵn (`balance_diff`) bị cũ khi anh ghi bù/sửa sau đó, nút Fix sẽ gợi ý sai (reviewer S3 #1) |
+| 2026-12-16 | Cảnh báo ví âm = ví thường đang âm và có thông báo ghi vào ví đó (không lưu cờ "âm" trên dòng thông báo như spec cũ) | Đơn giản, không sửa DB; ví thường chỉ âm được do đồng bộ (DB chặn ghi tay). Dữ liệu cũ âm sẵn (Q14) có thể bị cảnh báo nhầm, chấp nhận (reviewer S3 #8) |
+| 2026-12-16 | Form sửa ví đọc lại số dư trước khi ghi điều chỉnh, đổi rồi thì từ chối | Không xóa tác dụng khoản ngân hàng vừa ghi trong lúc form mở (reviewer S3 #2); đóng hẳn cần hàm DB nhận số dư cũ |
+| 2026-12-16 | "Process waiting" chạy theo đợt 20 giây, trình duyệt gọi tiếp tối đa 50 lần | BUG-040: không vượt giờ chạy của Vercel |
+| 2026-12-16 | Gộp `bank-sync` vào `overhaul` (fast-forward), tiếp tục làm trên `overhaul`; chưa đụng `main` | Người dùng yêu cầu gộp; production để sau |

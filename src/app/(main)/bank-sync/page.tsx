@@ -94,10 +94,21 @@ export default function BankSyncPage() {
   const process = async () => {
     setProcessing(true);
     try {
-      const res = await fetch("/api/bank-sync/reprocess", { method: "POST", headers: await authHeaders() });
-      if (!res.ok) throw new Error(String(res.status));
-      const { counts } = (await res.json()) as { counts: Record<string, number> };
+      // BUG-040: server xử lý theo từng đợt có giới hạn thời gian, gọi tiếp cho tới khi hết.
+      const counts: Record<string, number> = {};
+      let after: string | null = null;
+      let finished = false;
+      for (let round = 0; round < 50; round++) {
+        const qs: string = after ? `?after=${encodeURIComponent(after)}` : "";
+        const res = await fetch(`/api/bank-sync/reprocess${qs}`, { method: "POST", headers: await authHeaders() });
+        if (!res.ok) throw new Error(String(res.status));
+        const body = (await res.json()) as { counts: Record<string, number>; next: string | null };
+        for (const [k, v] of Object.entries(body.counts)) counts[k] = (counts[k] ?? 0) + v;
+        if (!body.next) { finished = true; break; }
+        after = body.next;
+      }
       const done = Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ");
+      if (!finished) customToast.error("Not finished yet. Tap Process waiting again to continue.");
       customToast.success(done ? `Processed: ${done}.` : "Nothing waiting.");
     } catch {
       customToast.error("Processing failed. Notifications are kept; try again.");

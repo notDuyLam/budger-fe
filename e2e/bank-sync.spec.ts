@@ -163,8 +163,21 @@ test("N9: 2 thông báo giống hệt nằm ở Unparsed, lưu mẫu rồi xử 
   const token = (await c.auth.getSession()).data.session!.access_token;
   expect((await request.post("/api/bank-sync/reprocess")).status()).toBe(401);
   const res = await request.post("/api/bank-sync/reprocess", { headers: { Authorization: `Bearer ${token}` } });
-  expect(await res.json()).toEqual({ counts: { created: 1, duplicate: 1 } });
+  expect(await res.json()).toEqual({ counts: { created: 1, duplicate: 1 }, next: null });
   expect(await balanceOf(u.id, "VCB")).toBe(80_000);
+});
+
+test("BUG-040: xử lý lại theo đợt, gọi tiếp với ?after= chỉ lấy các thông báo nhận sau mốc đó", async ({ request }) => {
+  const u = await newUser("s2-b040");
+  const c = await userClient(u);
+  const { data: key } = await c.rpc("rotate_sync_key");
+  for (const t of ["một", "hai"]) expect(await plain(key, "Zalo", `${t} ${Date.now()}`).then((r) => r.json())).toMatchObject({ status: "unparsed" });
+  const { data: rows } = await c.from("raw_notifications").select("received_at").order("received_at");
+  const headers = { Authorization: `Bearer ${(await c.auth.getSession()).data.session!.access_token}` };
+  const call = (q: string) => request.post(`/api/bank-sync/reprocess${q}`, { headers });
+  expect(await (await call(`?after=${encodeURIComponent(rows![0].received_at)}`)).json()).toEqual({ counts: { unparsed: 1 }, next: null });
+  expect(await (await call("")).json()).toEqual({ counts: { unparsed: 2 }, next: null });
+  expect((await call("?after=abc")).status()).toBe(400);
 });
 
 test("BUG-033: không xóa được thông báo đã ghi tiền (để chống trùng còn hiệu lực)", async () => {
@@ -271,4 +284,68 @@ test("Q40/Q41: thẻ Dashboard liệt kê khoản ngân hàng đã ghi, chọn d
   await expect(page.getByTestId("sync-summary")).toContainText("1 notification could not be read"); // chỉ còn dòng Unparsed
   await expect(page.getByTestId("sync-summary")).not.toContainText("The bank recorded");
   await expectLedgerConsistent(u.id);
+});
+
+// ---------------- S3: đối soát số dư (Q33) và ví âm (Q5) ----------------
+test("N8: ngân hàng báo số dư khác Budger thì Dashboard báo đúng ví, đúng số chênh; Fix mở sẵn số dư ngân hàng", async ({ page }) => {
+  const { u, key } = await setup("s3-n8", { vcb: 100_000 });
+  // Budger còn 80.000 nhưng ngân hàng báo 75.000: Budger cao hơn 5.000 (thiếu một khoản chi).
+  expect(await plain(key, "VCB Digibank", vcb("-", 20_000, 75_000, `N8${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  await login(page, u);
+  const alert = page.getByTestId("sync-balance-alert");
+  await expect(alert).toContainText("VCB");
+  await expect(alert).toContainText("Budger shows 80,000 ₫, the bank says 75,000 ₫");
+
+  await page.getByTestId("sync-balance-fix").click();
+  await expect(page.locator("#edit-wallet-balance")).toHaveValue("75.000");
+  expect(await balanceOf(u.id, "VCB")).toBe(80_000); // chưa lưu thì chưa đổi gì (Q33: không tự sửa)
+  await page.getByTestId("wallet-save").click();
+  await expectBalance(u.id, "VCB", 75_000);
+  await expect(page.getByTestId("sync-balance-alert")).toHaveCount(0);
+  const { data: adj } = await admin.from("transactions").select("amount, note").eq("user_id", u.id).eq("type", "ADJUSTMENT").eq("note", "Match bank balance");
+  expect(adj).toEqual([{ amount: 5000, note: "Match bank balance" }]);
+
+  // Thông báo sau đó khớp số dư mới: không cảnh báo lại.
+  expect(await plain(key, "VCB Digibank", vcb("-", 10_000, 65_000, `N8b${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  await page.reload();
+  await expect(page.getByTestId("sync-summary")).toBeVisible();
+  await expect(page.getByTestId("sync-balance-alert")).toHaveCount(0);
+  await expectLedgerConsistent(u.id);
+});
+
+test("Reviewer S3 #1: ghi bù khoản bị thiếu thì hết cảnh báo, không gợi ý sửa sai", async ({ page }) => {
+  const { u, c, key, vcbId } = await setup("s3-fill", { vcb: 100_000 });
+  expect(await plain(key, "VCB Digibank", vcb("-", 20_000, 75_000, `F${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  await login(page, u);
+  await expect(page.getByTestId("sync-balance-alert")).toHaveCount(1);
+  // Anh nhớ ra khoản chi 5k bị quên và ghi tay: ví khớp ngân hàng (75k).
+  const { error } = await c.rpc("save_transaction", { p_rows: [{ type: "EXPENSE", amount: 5_000, wallet_id: vcbId, description: "quên ghi" }] });
+  expect(error).toBeNull();
+  await page.reload();
+  await expect(page.getByTestId("sync-summary")).toBeVisible();
+  await expect(page.getByTestId("sync-balance-alert")).toHaveCount(0);
+});
+
+test("Thẻ tín dụng: lệch dư nợ báo theo dư nợ, Fix mở sẵn số dư = − dư nợ ngân hàng", async ({ page }) => {
+  const u = await newUser("s3-cc");
+  const c = await userClient(u);
+  const { data: key } = await c.rpc("rotate_sync_key");
+  const { data: hsbc } = await c.rpc("create_wallet", { p_name: "HSBC", p_initial_balance: -1_000_000, p_is_credit_card: true });
+  const preset = SYNC_PRESETS.find((p) => p.label === "HSBC credit card: spend")!;
+  await c.from("parser_templates").insert({ app: preset.app, template: preset.template, type: "expense", wallet_id: hsbc });
+  // Budger: dư nợ 1.000.000 + 9.000 = 1.009.000; ngân hàng báo dư nợ 1.200.000.
+  const text = `Giao dịch thẻ tín dụng Thẻ tín dụng X3691 đã thực hiện giao dịch VND9,000 tại Grab ${Date.now()} ngày 06/12/2026. Dư nợ hiện tại trên thẻ là VND1,200,000 và hạn mức khả dụng là VND12,838,061`;
+  expect(await plain(key, "HSBC VN", text).then((r) => r.json())).toMatchObject({ status: "created" });
+  await login(page, u);
+  await expect(page.getByTestId("sync-balance-alert")).toContainText("Budger shows debt 1,009,000 ₫, the bank says debt 1,200,000 ₫");
+  await page.getByTestId("sync-balance-fix").click();
+  await expect(page.locator("#edit-wallet-balance")).toHaveValue("-1.200.000");
+});
+
+test("Q5: đồng bộ ghi khoản chi làm ví thường âm thì Dashboard cảnh báo ví đó", async ({ page }) => {
+  const { u, key } = await setup("s3-neg", { vcb: 10_000 });
+  expect(await plain(key, "VCB Digibank", vcb("-", 30_000, 0, `NEG${Date.now()}`)).then((r) => r.json())).toMatchObject({ status: "created" });
+  expect(await balanceOf(u.id, "VCB")).toBe(-20_000);
+  await login(page, u);
+  await expect(page.getByTestId("sync-negative-alert")).toContainText("VCB is below zero (-20,000 ₫)");
 });

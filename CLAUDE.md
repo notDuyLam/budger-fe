@@ -26,7 +26,7 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 - Không tự đổi những gì đã chốt trong `docs/ARCHITECTURE.md`.
 
 ## Các giai đoạn hiện tại
-1. **Đại tu** theo `docs/history/roadmap.md`. Đồng bộ ngân hàng **nằm ngoài phạm vi**, không sửa code của nó.
+1. **Đại tu** theo `docs/history/roadmap.md`. **Đồng bộ ngân hàng** đang làm (từ 2026-12-08, mốc S0-S4 trong roadmap), **chỉ trên staging**; đưa lên production phải hỏi trước.
 2. **Tìm bug**: kiểm lại bug cũ trước (`docs/bugs/old-bugs-recheck.md`), rồi mới tìm bug mới. Quy trình ở `.claude/rules/bug-hunt.md`.
 3. **Sửa bug**, rồi tới nghiệm thu.
 
@@ -37,7 +37,7 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
   sửa xong một bug hoặc một nhóm bug; cập nhật docs đáng kể.
 - Trước khi commit có code: test và build phải pass; lint không được tăng lỗi so với trước (xem DECISIONS). Commit có test đỏ có chủ đích thì ghi rõ trong message.
 - Message theo dạng `feat|fix|test|docs|refactor|chore: <mô tả>`.
-- Chỉ stage đúng file của phần việc đó, **không** `git add -A`. Không commit `.env*`. Không commit code đồng bộ ngân hàng đang làm dở.
+- Chỉ stage đúng file của phần việc đó, **không** `git add -A`. Không commit `.env*`. Không commit code đang làm dở (test/build chưa xanh).
 
 ## Cổng người dùng duyệt
 1. **Đầu vào**: duyệt danh sách Intake, kiến trúc và spec. Chưa duyệt thì chưa code.

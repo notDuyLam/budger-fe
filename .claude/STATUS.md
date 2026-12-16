@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0, S1, S2 + Q39-Q41 (hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard) code xong và đã lên staging** (2026-12-16); chờ thông báo thật + danh sách ví (nhánh `bank-sync`).
+> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0, S1, S2 + Q39-Q41 (hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard) code xong và đã lên staging** (2026-12-16); chờ thông báo thật + danh sách ví (đã gộp vào `overhaul`). S3 đối soát xong 2026-12-16.
 
 ---
 
@@ -50,7 +50,7 @@
 ## 4. IN PROGRESS
 | Việc | Ghi chú |
 |---|---|
-| Đồng bộ ngân hàng S3 | Cảnh báo ví âm, lệch số dư (phần "chưa phân loại" đã có trong thẻ tóm tắt Q40) |
+| Đồng bộ ngân hàng | S0-S3 code xong trên staging, đã gộp vào `overhaul`. Còn: chốt mẫu MoMo/HSBC/ZaloPay khi có thông báo thật; BUG-037, 039, 041 (Thấp); S4 production (chờ anh) |
 
 ---
 

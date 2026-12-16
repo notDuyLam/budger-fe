@@ -113,6 +113,21 @@ export default function Dashboard() {
     }
   }, [user]);
 
+  // Mở form sửa ví. S3 (Q33): nút "Fix" của cảnh báo lệch ngân hàng mở sẵn số dư gợi ý; người dùng vẫn tự bấm Lưu.
+  const openWalletEditor = (wallet: Wallet, suggestedBalance?: number) => {
+    setEditingWallet(wallet);
+    setWalletName(wallet.name);
+    setStartingBalance((suggestedBalance ?? wallet.balance).toString());
+    setAdjustNote(suggestedBalance === undefined ? "" : "Match bank balance");
+    setIsCreditCard(wallet.is_credit_card || false);
+    setIsHidden(wallet.is_hidden || false);
+    setIsInterestBearing(wallet.is_interest_bearing || false);
+    setSelectedColor(wallet.color || "from-emerald-500 to-teal-600");
+    setSelectedIcon(wallet.icon || "Wallet");
+    setErrors({});
+    setIsManageWalletsOpen(true);
+  };
+
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
@@ -332,6 +347,12 @@ export default function Dashboard() {
       // Số dư đổi thì ghi một dòng ADJUSTMENT cho phần chênh lệch (Q3).
       const adjust = async () => {
         if (balanceVal !== Number(editingWallet.balance)) {
+          // Số dư đổi trong lúc form mở (vd ngân hàng vừa ghi thêm một khoản) thì không ghi đè, để khoản đó không bị
+          // "xóa tác dụng" (reviewer S3 #2). shortcut: đọc lại rồi mới ghi, còn khe rất nhỏ; đóng hẳn cần hàm DB nhận số dư cũ.
+          const { data: fresh } = await supabase.from("wallets").select("balance").eq("id", editingWallet.id).single();
+          if (fresh && Number(fresh.balance) !== Number(editingWallet.balance)) {
+            throw new Error("WALLET_BALANCE_CHANGED");
+          }
           await adjustWalletBalance(supabase, editingWallet.id, balanceVal, adjustNote.trim() || null);
         }
       };
@@ -373,7 +394,9 @@ export default function Dashboard() {
       customToast.success("Wallet updated successfully!");
     } catch (error) {
       console.error("Error updating wallet:", error);
-      customToast.error(describeMoneyError(error));
+      customToast.error(error instanceof Error && error.message === "WALLET_BALANCE_CHANGED"
+        ? "This wallet's balance just changed (maybe a bank notification). Close and open it again, then check the new balance."
+        : describeMoneyError(error));
       fetchDashboardData();
     } finally {
       setSubmitting(false);
@@ -448,7 +471,7 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
-          <SyncSummaryCard onChanged={fetchDashboardData} />
+          <SyncSummaryCard onChanged={fetchDashboardData} wallets={wallets} onFixBalance={openWalletEditor} />
 
           {/* 1. NET WORTH SUMMARY CARD */}
           <div className="rounded-3xl bg-card border border-border p-6 relative overflow-hidden shadow-sm">
@@ -507,18 +530,7 @@ export default function Dashboard() {
                     <div
                       key={wallet.id}
                       data-testid={`wallet-card-${wallet.name}`}
-                      onClick={() => {
-                        setEditingWallet(wallet);
-                        setWalletName(wallet.name);
-                        setStartingBalance(wallet.balance.toString());
-                        setIsCreditCard(wallet.is_credit_card || false);
-                        setIsHidden(wallet.is_hidden || false);
-                        setIsInterestBearing(wallet.is_interest_bearing || false);
-                        setSelectedColor(wallet.color || "from-emerald-500 to-teal-600");
-                        setSelectedIcon(wallet.icon || "Wallet");
-                        setErrors({});
-                        setIsManageWalletsOpen(true);
-                      }}
+                      onClick={() => openWalletEditor(wallet)}
                       className={`snap-start shrink-0 w-44 md:w-auto md:shrink rounded-2xl p-4 bg-gradient-to-br ${color} border transition-all duration-300 cursor-pointer select-none flex flex-col justify-between h-28 relative overflow-hidden border-transparent hover:scale-[1.01]`}
                     >
                       <div className="absolute top-[-10%] right-[-10%] w-20 h-20 bg-white/5 rounded-full pointer-events-none" />

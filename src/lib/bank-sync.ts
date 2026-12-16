@@ -83,3 +83,27 @@ export async function markSyncReviewed(client: SupabaseClient, transactionIds: s
   if (typeof window !== "undefined") window.dispatchEvent(new Event(SYNC_REVIEWED_EVENT));
   return Number(data) || 0;
 }
+
+export interface BankReading {
+  wallet_id: string;
+  transaction_id: string | null;
+  bank_balance: number | null; // thẻ tín dụng: = − dư nợ
+  received_at: string;
+}
+
+/**
+ * S3 (Q33): cảnh báo lệch số dư ngân hàng của một ví, tính tại lúc hiển thị (reviewer S3 #1).
+ * Chỉ so khi giao dịch của lần đọc số dư gần nhất VẪN là giao dịch mới nhất của ví: khi đó số dư Budger hiện tại phải
+ * bằng số dư ngân hàng. Có giao dịch sau đó (ghi bù khoản thiếu, sửa số dư...) thì không biết ngân hàng đã tính nó chưa,
+ * nên không cảnh báo; thông báo kế tiếp sẽ đối chiếu lại. Trả null nếu không cảnh báo. Chỉ cảnh báo, không tự sửa.
+ */
+export function bankBalanceAlert(
+  reading: BankReading | null,
+  latestTxId: string | null,
+  walletBalance: number,
+): { diff: number; bank_balance: number; received_at: string } | null {
+  if (!reading || reading.bank_balance == null || !reading.transaction_id) return null;
+  if (reading.transaction_id !== latestTxId) return null;
+  const diff = Number(walletBalance) - Number(reading.bank_balance);
+  return diff === 0 ? null : { diff, bank_balance: Number(reading.bank_balance), received_at: reading.received_at };
+}
