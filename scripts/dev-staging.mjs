@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 
 process.loadEnvFile(".env.staging");
+process.env.NEXT_DIST_DIR = ".next-staging";
 const { NEXT_PUBLIC_SUPABASE_URL: url, PRODUCTION_SUPABASE_URL: prod } = process.env;
 if (!url || !prod || new URL(url).host === new URL(prod).host) {
   console.error("Dừng: .env.staging thiếu NEXT_PUBLIC_SUPABASE_URL/PRODUCTION_SUPABASE_URL hoặc đang trỏ vào production.");

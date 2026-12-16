@@ -48,6 +48,8 @@
 | BUG-039 | Sửa số tiền/ví của dòng đã khớp ngân hàng thì nhãn "Bank ✓" vẫn giữ (chỉ hiển thị) | Thấp | Đã sửa (2026-12-17) | Đồng bộ ngân hàng | Reviewer S2 |
 | BUG-040 | "Process waiting" xử lý tuần tự tối đa 500 dòng, có thể quá giờ chạy của Vercel (phần đã xử lý vẫn đúng, bấm lại là xong) | Thấp | Đã sửa (S3) | Đồng bộ ngân hàng | Reviewer S2 |
 | BUG-041 | Ghi tay đúng lúc thông báo ngân hàng cùng khoản đang được xử lý (cách nhau dưới 1 giây): cả hai bên đều chưa thấy nhau nên ghi 2 dòng. S3 (đối soát số dư) sẽ phát hiện | Thấp | Đã sửa (2026-12-17) | Đồng bộ ngân hàng | Reviewer S2b |
+| BUG-042 | App chạy bằng `npm run dev:staging` báo "Sorry, I couldn't understand that" cho mọi câu chat khi agent đang build để test (hai bên dùng chung thư mục `.next`) | Trung bình | Đã sửa: `dev:staging` dùng `.next-staging` | người dùng 2026-12-18 |
+| BUG-043 | Thẻ đồng bộ trên Dashboard: đổi danh mục rồi bấm Done ngay thì thẻ biến mất rồi hiện lại (lần tải cũ về sau ghi đè); DB vẫn đúng | Thấp | Đã sửa: bỏ kết quả của lần tải cũ | E2E Q40 chập chờn 2/6 |
 
 ## Chi tiết
 

@@ -4,7 +4,7 @@
 > Chi tiết của từng mục nằm trong các file được trỏ tới. File này chỉ tóm tắt, không lặp lại nội dung.
 >
 > **Luật cập nhật:** mỗi khi bắt đầu, xong hoặc bị chặn ở một việc, phải sửa file này **trong cùng commit** với việc đó.
-> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0, S1, S2 + Q39-Q41 (hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard) code xong và đã lên staging** (2026-12-16); chờ thông báo thật + danh sách ví (đã gộp vào `overhaul`). S3 đối soát xong 2026-12-16.
+> Cập nhật lần cuối: **2026-12-09**. Đồng bộ ngân hàng: **S0, S1, S2 + Q39-Q41 (hỏi trùng khi ghi tay, thẻ tóm tắt Dashboard) code xong và đã lên staging** (2026-12-16); chờ thông báo thật + danh sách ví (đã gộp vào `overhaul`). S3 đối soát xong 2026-12-16. Sắp xếp ví bằng kéo thả xong trên staging 2026-12-18 (production cần migration `20261218100000`).
 
 ---
 
@@ -79,6 +79,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-12-18 | Sắp xếp ví bằng kéo thả (cột `sort_order`, staging); BUG-042 (dev:staging tách thư mục build), BUG-043 (thẻ đồng bộ hiện lại sau Done). E2E 91 pass | (commit này) |
 | 2026-12-16 | Đồng bộ ngân hàng S2: ghi tiền từ thông báo, chống trùng, khớp GD tự ghi, mẫu có sẵn, dev:staging. E2E 70/70 | (commit này) |
 | 2026-12-09 | Đồng bộ ngân hàng S0 + S1: khóa đồng bộ, notify chỉ lưu, Bank Sync, staging. E2E 52/52 | (commit này) |
 | 2026-12-07 | Nút "Show hidden" trên Dashboard: tạm hiện số dư ví ẩn (yêu cầu sau khi dùng production); bỏ công tắc "Mask Balance" trùng lặp. E2E 44/44 | `a109b41` + commit này |

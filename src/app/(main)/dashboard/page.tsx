@@ -28,6 +28,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/shared/AuthProvider";
 import Portal from "@/components/shared/Portal";
+import { SortableWallets, SortableWalletItem } from "./sortable-wallets";
 import { MoneyInput } from "@/components/ui/money-input";
 import { createWallet, adjustWalletBalance, saveTransactions, describeMoneyError, isReportable, txWalletEffect, isBalanceSyncDue } from "@/lib/money";
 import { Select } from "@/components/ui/select";
@@ -86,6 +87,17 @@ export default function Dashboard() {
   // Modals / Form States
   const [isAddWalletOpen, setIsAddWalletOpen] = useState(false);
   const [isManageWalletsOpen, setIsManageWalletsOpen] = useState(false);
+  const [reordering, setReordering] = useState(false);
+
+  // Thả ví ở vị trí mới: hiện ngay, lưu cả thứ tự trong một lệnh; lỗi thì tải lại thứ tự cũ.
+  const saveWalletOrder = async (next: Wallet[]) => {
+    setWallets(next);
+    const { error } = await supabase.rpc("reorder_wallets", { p_ids: next.map((w) => w.id) });
+    if (error) {
+      customToast.error("Couldn't save the wallet order. Please try again.");
+      fetchDashboardData();
+    }
+  };
   const [editingWallet, setEditingWallet] = useState<Wallet | null>(null);
 
   // Form values & Validation Errors
@@ -135,6 +147,7 @@ export default function Dashboard() {
       const { data: walletsData, error: walletsErr } = await supabase
         .from("wallets")
         .select("*")
+        .order("sort_order", { ascending: true, nullsFirst: false })
         .order("created_at", { ascending: true });
 
       if (walletsErr) throw walletsErr;
@@ -500,6 +513,18 @@ export default function Dashboard() {
                 <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Accounts & Wallets ({wallets.length})
                 </h3>
+                <div className="flex items-center gap-1.5">
+                {wallets.length > 1 && (
+                  <button
+                    type="button"
+                    data-testid="wallet-reorder-toggle"
+                    aria-pressed={reordering}
+                    onClick={() => setReordering(v => !v)}
+                    className={`text-[10px] font-semibold px-2 py-1 rounded-full border ${reordering ? "border-emerald-500 bg-emerald-500 text-slate-950" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {reordering ? "Done" : "Reorder"}
+                  </button>
+                )}
                 {wallets.some(w => w.is_hidden || w.is_balance_masked) && (
                   <button
                     type="button"
@@ -512,20 +537,25 @@ export default function Dashboard() {
                     {revealHidden ? "Hide balances" : "Show hidden"}
                   </button>
                 )}
+                </div>
               </div>
+              {reordering && (
+                <p className="px-1 text-[10px] text-muted-foreground">Drag wallets to reorder (on a phone: press and hold, then drag). Tap Done when finished.</p>
+              )}
 
               {/* Responsive Container */}
-              <div className="flex md:grid flex-row md:grid-cols-2 gap-4 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-none snap-x snap-mandatory md:snap-none px-1">
+              <div className={`flex md:grid flex-row md:grid-cols-2 gap-4 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-none px-1 ${reordering ? "" : "snap-x snap-mandatory md:snap-none"}`}>
+                <SortableWallets items={wallets} enabled={reordering} onReorder={saveWalletOrder}>
                 {wallets.map((wallet) => {
                   const { color } = getWalletStyles(wallet);
                   const WalletIconComponent = getWalletIcon(wallet.icon, wallet);
 
                   return (
+                    <SortableWalletItem key={wallet.id} id={wallet.id} enabled={reordering} label={wallet.name} className="snap-start shrink-0 w-44 md:w-auto md:shrink">
                     <div
-                      key={wallet.id}
                       data-testid={`wallet-card-${wallet.name}`}
-                      onClick={() => openWalletEditor(wallet)}
-                      className={`snap-start shrink-0 w-44 md:w-auto md:shrink rounded-2xl p-4 bg-gradient-to-br ${color} border transition-all duration-300 cursor-pointer select-none flex flex-col justify-between h-28 relative overflow-hidden border-transparent hover:scale-[1.01]`}
+                      onClick={() => { if (!reordering) openWalletEditor(wallet); }}
+                      className={`rounded-2xl p-4 bg-gradient-to-br ${color} border transition-all duration-300 select-none flex flex-col justify-between h-28 relative overflow-hidden border-transparent ${reordering ? "ring-2 ring-white/40" : "cursor-pointer hover:scale-[1.01]"}`}
                     >
                       <div className="absolute top-[-10%] right-[-10%] w-20 h-20 bg-white/5 rounded-full pointer-events-none" />
 
@@ -558,8 +588,10 @@ export default function Dashboard() {
                         )}
                       </div>
                     </div>
+                    </SortableWalletItem>
                   );
                 })}
+                </SortableWallets>
 
                 {/* Quick Add Card */}
                 <div

@@ -422,7 +422,7 @@ function TransactionsContent() {
       const { data: walletsData } = await supabase
         .from("wallets")
         .select("*")
-        .order("created_at", { ascending: true });
+        .order("sort_order", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
       const wl = walletsData || [];
       setWallets(wl);
       
@@ -682,7 +682,7 @@ function TransactionsContent() {
 
   // Tải lại giao dịch, ví (số dư) và đối tác sau mỗi lần ghi
   const refreshAfterWrite = async () => {
-    const { data: walletsData } = await supabase.from("wallets").select("*").order("created_at", { ascending: true });
+    const { data: walletsData } = await supabase.from("wallets").select("*").order("sort_order", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
     const wl = walletsData || wallets;
     setWallets(wl);
     await fetchTransactions(wl);

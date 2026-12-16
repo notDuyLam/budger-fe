@@ -2,7 +2,7 @@
 
 // Q40: thẻ "Ngân hàng đã ghi N khoản" ở đầu Dashboard. Không chặn màn hình; khoản chưa có danh mục chọn ngay tại chỗ;
 // bấm Done thì đánh dấu đã xem (Q41: lưu trong DB, xem trên máy này thì máy khác không hiện lại).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Landmark, CheckCircle2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -45,7 +45,10 @@ export default function SyncSummaryCard<W extends WalletLite>({ onChanged, walle
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [negativeIds, setNegativeIds] = useState<string[]>([]);
 
+  // Lần tải cũ về sau (vd vừa đổi danh mục rồi bấm Done) không được ghi đè trạng thái mới hơn.
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     // Ví thường không thể âm khi ghi tay (DB chặn): ví thường đang âm mà có đồng bộ là do ngân hàng ghi khoản Budger thiếu.
     const negIds = wallets.filter((w) => !w.is_credit_card && Number(w.balance) < 0).map((w) => w.id);
     const [{ data: raws }, { count }, { data: cats }, { data: negSynced }, perWallet] = await Promise.all([
@@ -70,6 +73,7 @@ export default function SyncSummaryCard<W extends WalletLite>({ onChanged, walle
         return a ? [{ ...a, wallet_id: w.id }] : [];
       })),
     ]);
+    if (seq !== loadSeq.current) return;
     setAlerts(perWallet.flat());
     setNegativeIds([...new Set((negSynced || []).map((r) => r.wallet_id as string))]);
     setUnreadable(count || 0);
@@ -79,6 +83,7 @@ export default function SyncSummaryCard<W extends WalletLite>({ onChanged, walle
     const { data: txs } = await supabase.from("transactions")
       .select("id, type, amount, wallet_id, to_wallet_id, category_id, description, note, created_at, wallets!transactions_wallet_id_fkey(name)")
       .in("id", ids);
+    if (seq !== loadSeq.current) return;
     const byId = new Map((txs as unknown as Tx[] || []).map((t) => [t.id, t]));
     // Một giao dịch chuyển ví có thể khớp 2 thông báo (2 phía): chỉ hiện một lần.
     const seen = new Set<string>();
@@ -127,6 +132,7 @@ export default function SyncSummaryCard<W extends WalletLite>({ onChanged, walle
     setBusy(true);
     try {
       await markSyncReviewed(supabase, items.map((i) => i.tx.id));
+      loadSeq.current++; // bỏ kết quả của lần tải đang chạy dở (đọc trước khi đánh dấu)
       setItems([]);
       setWarned(false);
     } catch (err) {

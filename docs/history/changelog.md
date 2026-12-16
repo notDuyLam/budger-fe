@@ -6,6 +6,21 @@
 
 ---
 
+## 2026-12-18: Sắp xếp ví bằng kéo thả (staging) + sửa 2 lỗi
+
+**Đã làm** (anh duyệt thêm cột `sort_order`)
+- Dashboard có nút **Reorder**: kéo thả ví để đổi thứ tự (điện thoại: giữ rồi kéo), bấm **Done** để thoát. Thứ tự lưu vào DB,
+  dùng ở mọi nơi hiện ví (Dashboard, chọn ví khi ghi chép, Bank Sync). Không đụng số dư.
+- BUG-042: app `dev:staging` báo AI "không hiểu" khi agent đang build test, vì dùng chung thư mục build. Đã tách thư mục.
+- BUG-043: thẻ đồng bộ hiện lại sau khi bấm Done nếu vừa đổi danh mục. Đã sửa.
+
+**Test**: Vitest 114/114, E2E staging 91 pass (1 bỏ qua: kéo chuột chỉ chạy trên PC), pgTAP 12/12 file (thêm 012). Lint 37. Build xanh.
+
+**Rủi ro**: kéo bằng ngón tay trên điện thoại thật chưa kiểm tự động được (Playwright không giả lập "giữ rồi kéo"); anh thử giúp.
+Production cần chạy migration `20261218100000` trước khi merge `main` (cùng checklist S4).
+
+---
+
 ## 2026-12-17: Đồng bộ ngân hàng, sửa hết bug còn lại (BUG-037, 039, 041) + 2 khe "đọc rồi ghi", trên staging
 
 **Đã làm** (anh duyệt sửa DB: "sửa hết lỗi", Q42)

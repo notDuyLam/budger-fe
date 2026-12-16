@@ -107,3 +107,5 @@
 | 2026-12-17 | BUG-041: kiểm trùng lần 2 ở app sau khi lưu, không khóa chung trong DB | Khóa chỉ xử được một chiều; kiểm lại phủ cả hai thứ tự, không đổi save_transaction |
 | 2026-12-17 | Đổi danh mục/mô tả qua `update_transaction_details`; sửa số dư gửi kèm số dư đang thấy | Đóng hẳn 2 khe "đọc rồi ghi" (reviewer S2b #1, S3 #2) |
 | 2026-12-17 | S4: chạy migration production TRƯỚC khi merge `main` | Bản web mới gọi hàm/tham số DB mới (reviewer #4) |
+| 2026-12-18 | Sắp xếp ví: cột `wallets.sort_order` + hàm `reorder_wallets` (anh duyệt); kéo thả bằng @dnd-kit, chỉ bật ở chế độ Reorder | Thứ tự giống nhau trên mọi máy; @dnd-kit kéo được bằng ngón tay và bàn phím; chế độ riêng để chạm vào ví vẫn mở form |
+| 2026-12-18 | `dev:staging` build vào `.next-staging` (biến `NEXT_DIST_DIR`) | Build của test E2E ghi đè `.next` làm hỏng app staging đang chạy (BUG-042) |

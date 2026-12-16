@@ -45,7 +45,7 @@ export default function TemplatesSection({ draft, onSaved }: { draft: (TemplateD
   const load = useCallback(async () => {
     const [t, w, c] = await Promise.all([
       supabase.from("parser_templates").select("*").order("priority", { ascending: false }).order("created_at"),
-      supabase.from("wallets").select("id, name").order("created_at"),
+      supabase.from("wallets").select("id, name").order("sort_order", { ascending: true, nullsFirst: false }).order("created_at"),
       supabase.from("categories").select("id, name, type").order("name"),
     ]);
     if (t.error || w.error || c.error) customToast.error("Failed to load templates.");
