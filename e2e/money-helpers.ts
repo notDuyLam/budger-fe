@@ -2,7 +2,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Page } from "@playwright/test";
 import { expect } from "./fixtures";
-import { getLocalSupabase } from "./local-env";
+import { TEST_EMAIL_DOMAIN, getLocalSupabase } from "./local-env";
 
 const local = getLocalSupabase();
 
@@ -18,7 +18,7 @@ export interface TestUser {
 
 /** Mỗi test một user riêng, để chạy song song mobile/PC không đụng dữ liệu của nhau. */
 export async function newUser(prefix: string): Promise<TestUser> {
-  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@budger.local`;
+  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${TEST_EMAIL_DOMAIN}`;
   const password = "e2e-password-123";
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error || !data.user) throw error || new Error("createUser failed");

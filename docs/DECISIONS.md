@@ -109,3 +109,5 @@
 | 2026-12-17 | S4: chạy migration production TRƯỚC khi merge `main` | Bản web mới gọi hàm/tham số DB mới (reviewer #4) |
 | 2026-12-18 | Sắp xếp ví: cột `wallets.sort_order` + hàm `reorder_wallets` (anh duyệt); kéo thả bằng @dnd-kit, chỉ bật ở chế độ Reorder | Thứ tự giống nhau trên mọi máy; @dnd-kit kéo được bằng ngón tay và bàn phím; chế độ riêng để chạm vào ví vẫn mở form |
 | 2026-12-18 | `dev:staging` build vào `.next-staging` (biến `NEXT_DIST_DIR`) | Build của test E2E ghi đè `.next` làm hỏng app staging đang chạy (BUG-042) |
+| 2026-12-18 | Chuyển `owner-sync@budger.local` (khóa MacroDroid + 12 thông báo thật) sang tài khoản gmail chính trước khi xóa tài khoản test | MacroDroid chạy tiếp không cần đổi gì; thông báo thật không mất |
+| 2026-12-18 | E2E `globalTeardown` xóa mọi tài khoản `@budger.local` sau mỗi lần chạy | Staging giờ là DB chính (Q43): không để rác lại |

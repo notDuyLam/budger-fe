@@ -72,4 +72,7 @@ export function getLocalSupabase(): LocalSupabase {
   return { url, anonKey: vars.ANON_KEY, serviceRoleKey: vars.SERVICE_ROLE_KEY };
 }
 
-export const E2E_USER = { email: "e2e@budger.local", password: "e2e-password-123" };
+// Mọi tài khoản test dùng đuôi này; teardown xóa hết sau mỗi lần chạy. Tài khoản thật không bao giờ dùng đuôi này
+// (staging hiện cũng là DB chính, 2026-12-18).
+export const TEST_EMAIL_DOMAIN = "@budger.local";
+export const E2E_USER = { email: `e2e${TEST_EMAIL_DOMAIN}`, password: "e2e-password-123" };

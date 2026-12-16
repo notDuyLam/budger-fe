@@ -79,6 +79,7 @@
 ## 6. DONE
 | Ngày | Việc | Commit |
 |---|---|---|
+| 2026-12-18 | DB chính chuyển sang `budger-staging` (Q43): sao lưu, xóa 1.095 tài khoản test, chuyển khóa MacroDroid sang tài khoản chính, E2E tự xóa tài khoản test. Chờ người dùng đổi Vercel + Auth URL rồi merge `main` | (commit này) |
 | 2026-12-18 | Sắp xếp ví bằng kéo thả (cột `sort_order`, staging); BUG-042 (dev:staging tách thư mục build), BUG-043 (thẻ đồng bộ hiện lại sau Done). E2E 91 pass | (commit này) |
 | 2026-12-16 | Đồng bộ ngân hàng S2: ghi tiền từ thông báo, chống trùng, khớp GD tự ghi, mẫu có sẵn, dev:staging. E2E 70/70 | (commit này) |
 | 2026-12-09 | Đồng bộ ngân hàng S0 + S1: khóa đồng bộ, notify chỉ lưu, Bank Sync, staging. E2E 52/52 | (commit này) |

@@ -40,7 +40,7 @@
 
 ## Chạy app trên máy nối vào staging
 `npm run dev:staging` → http://localhost:3001 (bản build vào `.next-staging`, đọc `.env.staging`, tự dừng nếu trùng production). Thư mục riêng để test E2E build không làm hỏng app đang chạy.
-Tài khoản chủ dự án trên staging: `owner-sync@budger.local` (mật khẩu đã gửi riêng trong chat 2026-12-15).
+Đăng nhập bằng tài khoản gmail của người dùng (`owner-sync@budger.local` đã xóa 2026-12-18).
 Lưu ý: lệnh này ghi đè thư mục `.next`; chạy `npm run build` lại trước khi `npm start` bản thường.
 
 ## Quy trình triển khai
@@ -51,6 +51,15 @@ Lưu ý: lệnh này ghi đè thư mục `.next`; chạy `npm run build` lại t
 - **Edge function**: `npx supabase functions deploy notify --project-ref <ref> --no-verify-jwt --use-api`
   (`--use-api`: đóng gói trên server Supabase, không cần Docker). **Luôn ghi rõ `--project-ref`** vì CLI đang link production.
   Staging: `hqqnqbuwowcnuudhmphg` (đã deploy 2026-12-09, mốc S1). Production: chỉ lúc nghiệm thu (S4).
+
+## Chuyển DB chính sang `budger-staging` (2026-12-18, người dùng duyệt)
+- Dữ liệu ở project `budger` cũ là rác; DB chính giờ là `budger-staging`. Không tạo staging mới: test chạy thẳng trên DB chính
+  bằng tài khoản `@budger.local`, teardown xóa sau mỗi lần chạy.
+- Đã làm: sao lưu toàn bộ (JSON, `E:\Projects\budger\backups\2026-12-18-before-cleanup`, ngoài repo); xóa 1.095 tài khoản test;
+  chuyển khóa MacroDroid và 12 thông báo thật từ `owner-sync@budger.local` (tài khoản test, đã xóa) sang tài khoản chính của người dùng.
+  MacroDroid không cần đổi địa chỉ hay khóa.
+- Còn lại (người dùng làm trên dashboard): biến môi trường Vercel trỏ sang `budger-staging`; Supabase Auth URL Configuration
+  của `budger-staging` thêm domain Vercel. Xong thì merge `overhaul` → `main` (không cần chạy migration: DB đã đủ).
 
 ## Checklist đưa lên production
 - [ ] Cấu hình biến môi trường trên Vercel giống `.env.local` (trừ giá trị dev).

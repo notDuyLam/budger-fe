@@ -26,7 +26,10 @@ Hai điều tuyệt đối tránh: **ghi sai số tiền** và **làm việc ghi
 - Không tự đổi những gì đã chốt trong `docs/ARCHITECTURE.md`.
 
 ## Các giai đoạn hiện tại
-1. **Đại tu** theo `docs/history/roadmap.md`. **Đồng bộ ngân hàng** đang làm (từ 2026-12-08, mốc S0-S4 trong roadmap), **chỉ trên staging**; đưa lên production phải hỏi trước.
+1. **Đại tu** theo `docs/history/roadmap.md`. **Đồng bộ ngân hàng** đang làm (từ 2026-12-08, mốc S0-S4 trong roadmap).
+- **DB chính từ 2026-12-18 là project `budger-staging` (ref `hqqnqbuwowcnuudhmphg`, file `.env.staging`).** Project `budger` cũ bỏ đi (người dùng tự xóa); không khôi phục, không đụng.
+  Được test thẳng trên DB chính, nhưng: chỉ dùng tài khoản test đuôi `@budger.local` (E2E tự xóa hết sau mỗi lần chạy, `e2e/global-teardown.ts`);
+  **không bao giờ** đọc-ghi dữ liệu của 2 tài khoản thật (gmail) trong test.
 2. **Tìm bug**: kiểm lại bug cũ trước (`docs/bugs/old-bugs-recheck.md`), rồi mới tìm bug mới. Quy trình ở `.claude/rules/bug-hunt.md`.
 3. **Sửa bug**, rồi tới nghiệm thu.
 

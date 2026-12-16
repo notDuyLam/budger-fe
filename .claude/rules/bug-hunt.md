@@ -3,7 +3,10 @@
 Cách ghi bug: `docs/bugs/README.md`. Commit theo luật trong `CLAUDE.md`.
 
 ## Nguyên tắc chung
-- **Không bao giờ test trên dữ liệu production.**
+- **Không bao giờ test trên dữ liệu thật của người dùng.**
+- **DB chính từ 2026-12-18 là project `budger-staging` (ref `hqqnqbuwowcnuudhmphg`, file `.env.staging`).** Project `budger` cũ bỏ đi (người dùng tự xóa); không khôi phục, không đụng.
+  Được test thẳng trên DB chính, nhưng: chỉ dùng tài khoản test đuôi `@budger.local` (E2E tự xóa hết sau mỗi lần chạy, `e2e/global-teardown.ts`);
+  **không bao giờ** đọc-ghi dữ liệu của 2 tài khoản thật (gmail) trong test.
 - **Cấm chạy test cần Docker** (`test:db`, `test:e2e`, `supabase start`) từ 2026-11-16: làm máy hết RAM. Agent chỉ chạy `npm test`, `npm run lint`, `npm run build`. Cần kiểm DB/giao diện thì viết kịch bản test thủ công và nhờ người dùng chạy. Kịch bản thủ công ghi vào `docs/bugs/test-sessions.md`, kết quả do người dùng báo lại.
   **Được** chạy E2E trên project Supabase staging (không cần Docker, từ 2026-12-07): `E2E_TARGET=staging npx playwright test` (đọc `.env.staging`, tự dừng nếu trùng production; server E2E là bản build, không phải `next dev`).
   **Được** chạy pgTAP trên staging (không cần Docker, từ 2026-12-16): `npm run test:db:staging [file...]` (chỉ chạy file bọc `begin; ... rollback;`, tự dừng nếu không phải staging).
